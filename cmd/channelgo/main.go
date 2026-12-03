@@ -110,7 +110,7 @@ func baseURL(cfg config.Config) string {
 
 func withoutUI(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/login" || r.URL.Path == "/app.js" || r.URL.Path == "/style.css" {
+		if r.URL.Path == "/" || r.URL.Path == "/logs" || r.URL.Path == "/index.html" || r.URL.Path == "/login" || r.URL.Path == "/app.js" || r.URL.Path == "/style.css" {
 			http.NotFound(w, r)
 			return
 		}

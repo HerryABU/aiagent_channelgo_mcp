@@ -17,7 +17,7 @@ func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
 		path = "web/style.css"
 	case "/login":
 		path = "web/login.html"
-	case "/", "/index.html":
+	case "/logs", "/", "/index.html":
 	default:
 		http.NotFound(w, r)
 		return
