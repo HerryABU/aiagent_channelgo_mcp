@@ -68,6 +68,9 @@ func (s *Store) seed() error {
 		return err
 	}
 	for _, name := range s.idx.AllowedFiles[1:] {
+		if filepath.Dir(name) == "conflicts" {
+			continue
+		}
 		e := EntryFile{ProjectID: "default", File: name, Facts: []Fact{}}
 		if err := s.persistEntryLocked(&e); err != nil {
 			return err
