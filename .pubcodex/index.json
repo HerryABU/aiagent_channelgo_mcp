@@ -3,6 +3,7 @@
   "allowed_files": [
     "facts/project/overview.json",
     "facts/project/identity.json",
+    "facts/project/lifecycle.json",
     "facts/collaboration/identity.json",
     "facts/collaboration/messages.json",
     "facts/operations/discipline.json",
