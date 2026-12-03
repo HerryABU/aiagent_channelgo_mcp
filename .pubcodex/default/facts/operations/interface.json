@@ -1,0 +1,17 @@
+{
+  "project_id": "default",
+  "file": "facts/operations/interface.json",
+  "facts": [
+    {
+      "id": "operations.single_binary_tui_logs",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-03T21:32:00Z",
+      "commit": "fbe848d",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "编译版合二为一：只有 dist/channelgo，discipline 为子命令。启动后 /logs 是聚合系统、审计、违规与消息事件的日志窗口；重复启动程序会附加到同一日志窗口；--tui（--cli 为兼容别名）进入文本界面，Web UI 与 server 保持运行。"
+    }
+  ]
+}

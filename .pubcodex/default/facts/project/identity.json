@@ -1,0 +1,17 @@
+{
+  "project_id": "default",
+  "file": "facts/project/identity.json",
+  "facts": [
+    {
+      "id": "project.three_part_identity",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-03T21:32:00Z",
+      "commit": "fbe848d",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "项目有文件夹、名称、别名三种标识；Agent 可用名称、别名或文件夹路径访问，存储隔离始终用文件夹。名称与别名可改，旧标识最多保留 3 个，使用旧标识仍可访问并在响应 project_notice 中告知当前标识。"
+    }
+  ]
+}
