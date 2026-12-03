@@ -278,6 +278,77 @@ func TestAdminLogin(t *testing.T) {
 	}
 }
 
+func TestProjectIdentifiersAndRenameNotice(t *testing.T) {
+	h := testServer(t).Handler()
+	res := request(t, h, "POST", "/v1/admin/projects", adminHeaders(), map[string]any{
+		"folder": "demo", "name": "演示", "aliases": []string{"show"}, "confirm": true,
+	})
+	if decode(t, res)["ok"] != true {
+		t.Fatalf("创建项目失败: %s", res.Body.String())
+	}
+	res = request(t, h, "POST", "/v1/admin/keys", adminHeaders(), map[string]any{
+		"name": "demo-agent", "vendor_id": "workbuddy", "agent_name": "demo-agent", "domain": "default",
+		"projects": []string{"demo"}, "max_concurrent": 4, "rate_per_sec": 100, "confirm": true,
+	})
+	kdata := decode(t, res)["data"].(map[string]any)
+
+	sendWith := func(id, idem string) *httptest.ResponseRecorder {
+		headers := map[string]string{
+			"Authorization": "Bearer " + kdata["secret"].(string),
+			"X-Vendor-Id":   "workbuddy", "X-Agent-Name": "demo-agent",
+			"X-Key-Id": kdata["key_id"].(string), "X-Project-Id": id, "Idempotency-Key": idem,
+		}
+		body := sendBody("domain", "broadcast", "status", "domain")
+		body["project_id"] = id
+		return request(t, h, "POST", "/v1/messages/send", headers, body)
+	}
+	for _, id := range []string{"演示", "show", "projects/demo"} {
+		res := sendWith(id, "idem-"+id)
+		if decode(t, res)["ok"] != true {
+			t.Fatalf("用 %s 访问项目失败: %s", id, res.Body.String())
+		}
+	}
+
+	res = request(t, h, "POST", "/v1/admin/project/rename", adminHeaders(), map[string]any{
+		"identifier": "演示", "name": "新演示", "confirm": true,
+	})
+	if decode(t, res)["ok"] != true {
+		t.Fatalf("改名失败: %s", res.Body.String())
+	}
+	res = sendWith("演示", "idem-old")
+	data := decode(t, res)["data"].(map[string]any)
+	if decode(t, res)["ok"] != true || data["project_notice"] == nil {
+		t.Fatalf("旧名访问应成功且提示新名: %s", res.Body.String())
+	}
+	if data["project_notice"].(map[string]any)["current"] != "新演示" {
+		t.Fatal("提示中应给出当前名称")
+	}
+
+	for _, name := range []string{"第二", "第三", "第四", "第五"} {
+		res = request(t, h, "POST", "/v1/admin/project/rename", adminHeaders(), map[string]any{
+			"identifier": "新演示", "name": name, "confirm": true,
+		})
+		if decode(t, res)["ok"] != true {
+			t.Fatalf("连续改名失败: %s", res.Body.String())
+		}
+	}
+	res = request(t, h, "GET", "/v1/admin/projects", adminHeaders(), nil)
+	items := decode(t, res)["data"].(map[string]any)["items"].([]any)
+	for _, item := range items {
+		p := item.(map[string]any)
+		if p["folder"] == "demo" {
+			old := p["old_names"].([]any)
+			if len(old) != 3 {
+				t.Fatalf("旧名应只保留 3 个，实际 %d: %v", len(old), old)
+			}
+		}
+	}
+	res = sendWith("演示", "idem-expired")
+	if decode(t, res)["code"] != "PROJECT_NOT_FOUND" {
+		t.Fatalf("被淘汰的第 4 个旧名应失效: %s", res.Body.String())
+	}
+}
+
 func TestLoginPageIsStandalone(t *testing.T) {
 	h := testServer(t).Handler()
 	res := request(t, h, "GET", "/login", nil, nil)
