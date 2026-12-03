@@ -1,0 +1,210 @@
+package api
+
+import (
+	"aiagent_channelgo_mcp/internal/audit"
+	"aiagent_channelgo_mcp/internal/hints"
+	"aiagent_channelgo_mcp/internal/identity"
+	"aiagent_channelgo_mcp/internal/message"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+func agentCtx(r *http.Request) (*identity.KeyRecord, string, identity.Triple, hints.Switch, string) {
+	rec, _ := r.Context().Value(ctxKeyRecord).(*identity.KeyRecord)
+	pid, _ := r.Context().Value(ctxKeyProject).(string)
+	triple, _ := r.Context().Value(ctxKeyTriple).(identity.Triple)
+	sw, _ := r.Context().Value(ctxKeySwitch).(hints.Switch)
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	return rec, pid, triple, sw, trace
+}
+
+func hintMode(r *http.Request) string {
+	if r.Header.Get("X-Hints-Mode") == "brief" {
+		return "brief"
+	}
+	return "full"
+}
+
+func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
+	rec, pid, triple, sw, trace := agentCtx(r)
+	s.hints.RecordDisabled(sw)
+	data := map[string]any{
+		"project_id":    pid,
+		"identity":      triple,
+		"domain":        rec.Domain,
+		"message_types": []string{"task_request", "task_reply", "status", "task_done", "task_failed"},
+		"delivery":      map[string]any{"modes": []string{"broadcast", "direct"}, "scopes": []string{"domain", "topic", "agents"}},
+		"visibility":    map[string]any{"default": "domain", "private": "仅自己与目标可见"},
+		"hints":         s.hints.Bundle(sw, hintMode(r), "handshake", "session"),
+		"hints_version": s.hints.Version(),
+	}
+	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "handshake", Actor: triple, TraceID: trace, SourceIP: remoteIP(r)})
+	ok(w, trace, data)
+}
+
+func (s *Server) send(w http.ResponseWriter, r *http.Request) {
+	rec, pid, triple, sw, trace := agentCtx(r)
+	var req message.SendRequest
+	if err := json.Unmarshal(bodyBytes(r), &req); err != nil {
+		s.reject(w, r, trace, sw, &message.Error{Code: "MESSAGE_INVALID", Message: "请求体不是合法 JSON"})
+		return
+	}
+	req.ProjectID = pid
+	idem := r.Header.Get("Idempotency-Key")
+	if idem == "" {
+		s.reject(w, r, trace, sw, &message.Error{Code: "IDEMPOTENCY_KEY_REQUIRED", Message: "发送请求必须带 Idempotency-Key"})
+		return
+	}
+	if err := message.Validate(&req); err != nil {
+		s.reject(w, r, trace, sw, err)
+		return
+	}
+	s.hints.RecordDisabled(sw)
+	env := &message.Envelope{
+		ProjectID: pid, Domain: rec.Domain, Kind: "message", PrincipalType: "agent",
+		Sender: triple, Delivery: req.Delivery, Type: req.Message.Type,
+		SessionID: req.Message.SessionID, Seq: req.Message.Seq, TS: req.Message.TS,
+		Payload: req.Message.Payload, Visibility: req.Visibility,
+	}
+	saved, err := s.bus.Deliver(env, idem)
+	if err != nil {
+		bad(w, trace, http.StatusInternalServerError, "DELIVERY_FAILED", err.Error(), nil)
+		return
+	}
+	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "message.send", Actor: triple, TraceID: trace,
+		SourceIP: remoteIP(r), Detail: map[string]any{"message_id": saved.MessageID, "type": saved.Type, "session_id": saved.SessionID}})
+	ok(w, trace, map[string]any{
+		"message_id": saved.MessageID, "accepted_at": saved.AcceptedAt,
+		"delivery": saved.Delivery, "visible_to": saved.VisibleTo,
+		"hints":         s.hints.Bundle(sw, hintMode(r), "session", "send"),
+		"hints_version": s.hints.Version(),
+	})
+}
+
+type pullRequest struct {
+	ProjectID string `json:"project_id"`
+	Filter    struct {
+		Domain    string   `json:"domain"`
+		SessionID string   `json:"session_id"`
+		Types     []string `json:"types"`
+		Agents    []string `json:"agents"`
+		SinceTS   string   `json:"since_ts"`
+		AfterSeq  int64    `json:"after_seq"`
+	} `json:"filter"`
+	Limit          int    `json:"limit"`
+	Order          string `json:"order"`
+	IncludePrivate bool   `json:"include_private"`
+	Detail         string `json:"detail"`
+}
+
+func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
+	_, pid, triple, sw, trace := agentCtx(r)
+	var req pullRequest
+	if err := json.Unmarshal(bodyBytes(r), &req); err != nil {
+		s.reject(w, r, trace, sw, &message.Error{Code: "MESSAGE_INVALID", Message: "请求体不是合法 JSON"})
+		return
+	}
+	if req.Limit <= 0 {
+		s.reject(w, r, trace, sw, &message.Error{Code: "PULL_LIMIT_REQUIRED", Message: "limit 必填"})
+		return
+	}
+	if req.Limit > s.cfg.MaxPullLimit {
+		s.reject(w, r, trace, sw, &message.Error{Code: "REPLAY_WINDOW_TOO_LARGE", Message: "limit 超过服务端上限"})
+		return
+	}
+	s.hints.RecordDisabled(sw)
+	f := message.Filter{
+		Domain: req.Filter.Domain, SessionID: req.Filter.SessionID, Types: req.Filter.Types,
+		Agents: req.Filter.Agents, SinceTS: req.Filter.SinceTS, AfterSeq: req.Filter.AfterSeq,
+		Limit: req.Limit, Order: req.Order, IncludePrivate: req.IncludePrivate,
+		Detail: req.Detail, ViewerAgent: triple.AgentName,
+	}
+	items, more := s.store.Query(pid, f)
+	out := make([]any, 0, len(items))
+	var next *int64
+	for _, env := range items {
+		out = append(out, envelopeView(env, f.Detail))
+		cursor := env.Cursor
+		next = &cursor
+	}
+	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "message.pull", Actor: triple, TraceID: trace,
+		SourceIP: remoteIP(r), Detail: map[string]any{"count": len(out), "limit": req.Limit, "after_seq": req.Filter.AfterSeq}})
+	ok(w, trace, map[string]any{
+		"items": out, "count": len(out), "next_cursor": next, "has_more": more,
+		"window":    map[string]any{"limit": req.Limit, "max": s.cfg.MaxPullLimit},
+		"server_ts": time.Now().UTC().Format(time.RFC3339),
+		"hints":     s.hints.Bundle(sw, hintMode(r), "pull"), "hints_version": s.hints.Version(),
+	})
+}
+
+func envelopeView(env *message.Envelope, detail string) any {
+	if detail != "meta" {
+		return env
+	}
+	cp := *env
+	cp.Payload = nil
+	return &cp
+}
+
+func (s *Server) subscribe(w http.ResponseWriter, r *http.Request) {
+	rec, pid, _, _, trace := agentCtx(r)
+	domain := r.URL.Query().Get("domain")
+	if domain == "" {
+		domain = rec.Domain
+	}
+	after, _ := strconv.ParseInt(r.URL.Query().Get("after_seq"), 10, 64)
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit < 1 || limit > s.cfg.MaxPullLimit {
+		limit = 50
+	}
+	flusher, okFlush := w.(http.Flusher)
+	if !okFlush {
+		bad(w, trace, http.StatusInternalServerError, "SSE_UNSUPPORTED", "当前响应不支持流式推送", nil)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Trace-Id", trace)
+	ch, unsubscribe := s.bus.Subscribe(pid, domain)
+	defer unsubscribe()
+	replay, _ := s.store.Query(pid, message.Filter{Domain: domain, AfterSeq: after, Limit: limit, Order: "asc"})
+	for _, env := range replay {
+		writeSSE(w, env)
+	}
+	flusher.Flush()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case env := <-ch:
+			if env.Cursor <= after || env.Domain != domain {
+				continue
+			}
+			writeSSE(w, env)
+			flusher.Flush()
+		}
+	}
+}
+
+func writeSSE(w http.ResponseWriter, env *message.Envelope) {
+	b, _ := json.Marshal(env)
+	_, _ = w.Write([]byte("data: "))
+	_, _ = w.Write(b)
+	_, _ = w.Write([]byte("\n\n"))
+}
+
+func (s *Server) agentSubscribe(w http.ResponseWriter, r *http.Request) {
+	rec, _, _, _, trace := agentCtx(r)
+	var req struct {
+		Topic string `json:"topic"`
+	}
+	_ = json.Unmarshal(bodyBytes(r), &req)
+	if req.Topic == "" {
+		bad(w, trace, http.StatusBadRequest, "TOPIC_REQUIRED", "topic 必填", nil)
+		return
+	}
+	s.bus.SubscribeTopic(rec.AgentName, req.Topic)
+	ok(w, trace, map[string]any{"agent": rec.AgentName, "topic": req.Topic})
+}
