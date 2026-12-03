@@ -24,6 +24,7 @@ type Server struct {
 	bus        *message.Bus
 	mem        *memory.Store
 	audit      *audit.Store
+	logs       *audit.LogBuffer
 	roles      map[string]string
 	buckets    map[string]*bucket
 	bucketMu   sync.Mutex
@@ -62,7 +63,7 @@ func New(cfg config.Config) (*Server, error) {
 	}
 	return &Server{
 		cfg: cfg, keys: keys, projectReg: projects, hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
-		mem: mem, audit: aud, buckets: map[string]*bucket{},
+		mem: mem, audit: aud, logs: audit.NewLogBuffer(), buckets: map[string]*bucket{},
 		roles: map[string]string{
 			cfg.AdminToken: "admin", "channelgo-ops": "ops", "channelgo-readonly": "readonly",
 		},
@@ -71,6 +72,12 @@ func New(cfg config.Config) (*Server, error) {
 
 // KeyRecords 返回 key 签发记录快照，供启动横幅展示项目列表。
 func (s *Server) KeyRecords() []identity.KeyRecord { return s.keys.List() }
+
+// Log 写入统一日志窗口的系统日志流。
+func (s *Server) Log(level, source, message string) { s.logs.Add(level, source, message) }
+
+// ProjectList 返回项目登记表快照，供启动横幅展示。
+func (s *Server) ProjectList() []project.Project { return s.projectReg.List() }
 
 // Handler 注册全部路由；Agent 路径与管理路径共用同一端口。
 func (s *Server) Handler() http.Handler {
@@ -104,6 +111,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/admin/replay", s.withAdmin(s.replay))
 	mux.HandleFunc("GET /v1/admin/actions", s.withAdmin(s.actions))
 	mux.HandleFunc("GET /v1/admin/events", s.withAdmin(s.events))
+	mux.HandleFunc("GET /v1/admin/logs", s.withAdmin(s.logConsole))
 	mux.HandleFunc("GET /v1/admin/session", s.withAdmin(s.session))
 	mux.HandleFunc("POST /v1/admin/say", s.withAdmin(s.humanSay))
 	mux.HandleFunc("POST /v1/admin/channel", s.withAdmin(s.channelControl))

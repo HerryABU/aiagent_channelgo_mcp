@@ -6,7 +6,9 @@ import (
 	"aiagent_channelgo_mcp/internal/project"
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strconv"
+	"time"
 )
 
 func queryLimit(r *http.Request, def int) int {
@@ -140,4 +142,41 @@ func (s *Server) setProjectAliases(w http.ResponseWriter, r *http.Request) {
 	}
 	s.adminAudit(r, "project.aliases", map[string]any{"folder": p.Folder, "aliases": p.Aliases})
 	ok(w, trace, p)
+}
+
+type logEntry struct {
+	At      string `json:"at"`
+	Level   string `json:"level"`
+	Source  string `json:"source"`
+	Message string `json:"message"`
+}
+
+// logs 把系统日志、审计、违规与消息事件合并为一个日志窗口。
+func (s *Server) logConsole(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	pid := r.URL.Query().Get("project_id")
+	limit := queryLimit(r, 200)
+	out := []logEntry{}
+	for _, line := range s.logs.Latest(limit) {
+		out = append(out, logEntry{line.At, line.Level, line.Source, line.Message})
+	}
+	for _, a := range s.audit.Query(audit.Filter{ProjectID: pid, Limit: limit}) {
+		detail, _ := json.Marshal(a.Detail)
+		out = append(out, logEntry{a.At, "info", "audit:" + a.Action,
+			a.Actor.VendorID + "/" + a.Actor.AgentName + " " + string(detail)})
+	}
+	for _, v := range s.audit.Violations(pid) {
+		out = append(out, logEntry{v.At, "warn", "violation:" + v.Code,
+			v.Actor.VendorID + "/" + v.Actor.AgentName})
+	}
+	messages, _ := s.store.Query(pid, message.Filter{Limit: limit, Order: "desc"})
+	for _, env := range messages {
+		out = append(out, logEntry{env.AcceptedAt, "info", "message:" + env.Type,
+			env.Sender.VendorID + "/" + env.Sender.AgentName + " session=" + env.SessionID})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At > out[j].At })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	ok(w, trace, map[string]any{"items": out, "count": len(out), "server_ts": time.Now().UTC().Format(time.RFC3339)})
 }

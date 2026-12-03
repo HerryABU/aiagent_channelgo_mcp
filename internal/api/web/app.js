@@ -1,7 +1,7 @@
 const state = {
   token: localStorage.getItem('channelgo_token') || '',
   role: localStorage.getItem('channelgo_role') || 'readonly',
-  project: 'default', tab: 'events', timer: null,
+  project: 'default', tab: 'logs', timer: null,
 };
 if (!state.token) location.href = '/login';
 
@@ -43,13 +43,14 @@ async function refresh() {
 }
 
 const tabs = {
-  events: '实时事件', session: '会话视图', keys: '接入与 Key', channels: '通道与域',
+  logs: '日志控制台', events: '实时事件', session: '会话视图', keys: '接入与 Key', channels: '通道与域',
   projects: '项目管理', memory: '公共记忆', conflicts: '冲突裁决', discipline: '协作纪律',
   audit: '审计与回放', actions: '行动时间线',
 };
 
 async function renderTab() {
   $('tabTitle').textContent = tabs[state.tab];
+  if (state.tab === 'logs') return renderLogs();
   if (state.tab === 'events') return renderEvents();
   if (state.tab === 'session') return renderSession();
   if (state.tab === 'keys') return renderKeys();
@@ -66,6 +67,15 @@ function principal(env) {
   const human = env.principal_type === 'human';
   return '<span class="tag ' + (human ? 'human' : 'agent') + '">' +
     (human ? '人' : esc(env.sender?.vendor_id)) + ' / ' + esc(env.sender?.agent_name) + '</span>';
+}
+
+async function renderLogs() {
+  const d = await api('/v1/admin/logs?project_id=' + encodeURIComponent(state.project) + '&limit=200');
+  const rows = (d.items || []).map((l) => '<tr><td>' + esc(l.at) + '</td><td>' +
+    '<span class="tag ' + (l.level === 'warn' ? 'danger' : '') + '">' + esc(l.level) + '</span></td><td>' +
+    esc(l.source) + '</td><td><pre>' + esc(l.message) + '</pre></td></tr>');
+  setContent('<p class="login-foot">系统日志、审计、违规与消息事件合并显示；重复启动程序会附加到同一窗口。</p>' +
+    table(['时间', '级别', '来源', '内容'], rows));
 }
 
 async function renderEvents() {

@@ -349,6 +349,27 @@ func TestProjectIdentifiersAndRenameNotice(t *testing.T) {
 	}
 }
 
+func TestLogConsoleAggregates(t *testing.T) {
+	h := testServer(t).Handler()
+	request(t, h, "POST", "/v1/messages/send", agentHeaders(), sendBody("domain", "broadcast", "status", "domain"))
+	res := request(t, h, "GET", "/v1/admin/logs?project_id=default&limit=50", adminHeaders(), nil)
+	data := decode(t, res)["data"].(map[string]any)
+	items := data["items"].([]any)
+	if len(items) == 0 {
+		t.Fatal("日志窗口应聚合审计与消息事件")
+	}
+	found := false
+	for _, raw := range items {
+		entry := raw.(map[string]any)
+		if strings.HasPrefix(entry["source"].(string), "message:") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("日志窗口缺少消息事件")
+	}
+}
+
 func TestLoginPageIsStandalone(t *testing.T) {
 	h := testServer(t).Handler()
 	res := request(t, h, "GET", "/login", nil, nil)
