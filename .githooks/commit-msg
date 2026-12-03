@@ -1,0 +1,5 @@
+#!/bin/sh
+# 提交纪律：校验身份 trailer、提交粒度与跨功能域，默认阻断。
+set -e
+msg=$(cat "$1")
+exec go run ./cmd/channelctl discipline -staged -message="$msg"
