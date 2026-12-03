@@ -3,23 +3,11 @@ package message
 import (
 	"sort"
 	"sync"
-	"sync/atomic"
-	"time"
 )
 
 type agentQueue struct {
 	ch     chan *Envelope
 	domain string
-}
-
-// Metrics 提供首页所需的吞吐、背压与延迟指标。
-type Metrics struct {
-	delivered    atomic.Uint64
-	dropped      atomic.Uint64
-	backpressure atomic.Uint64
-	paused       atomic.Uint64
-	mu           sync.Mutex
-	latencies    []int64
 }
 
 // Bus 管理每 agent 独立队列、主题订阅与实时观察者；不承载业务语义。
@@ -169,44 +157,6 @@ func (b *Bus) domainAgents(domain string) []string {
 	return out
 }
 
-// Subscribe 创建实时观察者通道（SSE 使用），返回退订函数。
-func (b *Bus) Subscribe(projectID, domain string) (<-chan *Envelope, func()) {
-	ch := make(chan *Envelope, 64)
-	key := observerKey(projectID, domain)
-	b.mu.Lock()
-	if b.observers[key] == nil {
-		b.observers[key] = map[chan *Envelope]bool{}
-	}
-	b.observers[key][ch] = true
-	b.mu.Unlock()
-	return ch, func() {
-		b.mu.Lock()
-		delete(b.observers[key], ch)
-		close(ch)
-		b.mu.Unlock()
-	}
-}
-
-// Drain 非阻塞读取某个 agent 的队列，供 pull 的实时旁路使用。
-func (b *Bus) Drain(agent string, max int) []*Envelope {
-	b.mu.RLock()
-	q := b.queues[agent]
-	b.mu.RUnlock()
-	if q == nil {
-		return nil
-	}
-	out := []*Envelope{}
-	for len(out) < max {
-		select {
-		case e := <-q.ch:
-			out = append(out, e)
-		default:
-			return out
-		}
-	}
-	return out
-}
-
 // AgentNames 返回已注册 agent 列表，供管理端展示。
 func (b *Bus) AgentNames() []string {
 	b.mu.RLock()
@@ -226,44 +176,6 @@ func (b *Bus) IsPaused(agent string) bool {
 	return b.paused[agent]
 }
 
-// Stats 返回指标快照。
-func (b *Bus) Stats() map[string]any {
-	b.mu.RLock()
-	depth := 0
-	for _, q := range b.queues {
-		depth += len(q.ch)
-	}
-	b.mu.RUnlock()
-	b.metrics.mu.Lock()
-	lat := append([]int64{}, b.metrics.latencies...)
-	b.metrics.mu.Unlock()
-	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
-	return map[string]any{
-		"delivered": b.metrics.delivered.Load(), "dropped": b.metrics.dropped.Load(),
-		"backpressure": b.metrics.backpressure.Load(), "paused": b.metrics.paused.Load(),
-		"queue_depth": depth, "p50_ms": percentile(lat, 50), "p99_ms": percentile(lat, 99),
-	}
-}
-
-func (b *Bus) recordLatency(env *Envelope) {
-	ts, err := time.Parse(time.RFC3339, env.TS)
-	if err != nil {
-		return
-	}
-	ms := time.Since(ts).Milliseconds()
-	if ms < 0 {
-		ms = 0
-	}
-	b.metrics.mu.Lock()
-	b.metrics.latencies = append(b.metrics.latencies, ms)
-	if len(b.metrics.latencies) > 2000 {
-		b.metrics.latencies = b.metrics.latencies[len(b.metrics.latencies)-2000:]
-	}
-	b.metrics.mu.Unlock()
-}
-
-func observerKey(projectID, domain string) string { return projectID + "|" + domain }
-
 func unique(in []string) []string {
 	seen := map[string]bool{}
 	out := []string{}
@@ -275,15 +187,4 @@ func unique(in []string) []string {
 		out = append(out, v)
 	}
 	return out
-}
-
-func percentile(sorted []int64, p int) int64 {
-	if len(sorted) == 0 {
-		return 0
-	}
-	idx := (len(sorted) * p) / 100
-	if idx >= len(sorted) {
-		idx = len(sorted) - 1
-	}
-	return sorted[idx]
 }
