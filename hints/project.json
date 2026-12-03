@@ -1,0 +1,9 @@
+{
+  "version": "v0.1.0",
+  "items": {
+    "project": {
+      "brief": "项目可用文件夹/名称/别名访问；改名后旧标识保留 3 个并随响应返回 project_notice 指引新名。",
+      "full": "项目提示：X-Project-Id 与 body.project_id 可填项目文件夹、项目名称、项目别名，也可填文件夹路径（如 projects/foo）；存储隔离始终使用项目文件夹。项目名与别名可变更；改名后旧标识最多保留 3 个，使用旧标识仍可访问，但响应 data.project_notice 会告知当前名称与可用别名，请尽快改用新标识。"
+    }
+  }
+}

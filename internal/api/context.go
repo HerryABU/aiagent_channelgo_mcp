@@ -21,6 +21,8 @@ const (
 	ctxKeyTrace
 	ctxKeyRole
 	ctxKeyOperator
+	ctxKeyProjectInfo
+	ctxKeyOldProject
 )
 
 func readBody(r *http.Request) []byte {

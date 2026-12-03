@@ -3,6 +3,8 @@ package api
 import (
 	"aiagent_channelgo_mcp/internal/audit"
 	"aiagent_channelgo_mcp/internal/message"
+	"aiagent_channelgo_mcp/internal/project"
+	"encoding/json"
 	"net/http"
 	"strconv"
 )
@@ -72,4 +74,70 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 		SessionID: q.Get("session_id"), Limit: queryLimit(r, 200), Order: "asc",
 	})
 	ok(w, trace, map[string]any{"items": items, "count": len(items), "has_more": more})
+}
+
+func (s *Server) projects(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	ok(w, trace, map[string]any{
+		"current": "default", "items": s.projectReg.List(),
+		"isolation": "字段隔离", "max_old_names": project.MaxOldNames,
+	})
+}
+
+func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	if !requireRole(w, r, "admin") || !requireConfirm(r) {
+		return
+	}
+	var req struct {
+		Folder  string   `json:"folder"`
+		Name    string   `json:"name"`
+		Aliases []string `json:"aliases"`
+	}
+	_ = json.Unmarshal(bodyBytes(r), &req)
+	p, err := s.projectReg.Create(req.Folder, req.Name, req.Aliases)
+	if err != nil {
+		bad(w, trace, statusOf(codeOf(err)), codeOf(err), err.Error(), nil)
+		return
+	}
+	s.adminAudit(r, "project.create", map[string]any{"folder": p.Folder, "name": p.Name})
+	ok(w, trace, p)
+}
+
+func (s *Server) renameProject(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	if !requireRole(w, r, "admin") || !requireConfirm(r) {
+		return
+	}
+	var req struct {
+		Identifier string `json:"identifier"`
+		Name       string `json:"name"`
+	}
+	_ = json.Unmarshal(bodyBytes(r), &req)
+	p, err := s.projectReg.Rename(req.Identifier, req.Name)
+	if err != nil {
+		bad(w, trace, statusOf(codeOf(err)), codeOf(err), err.Error(), nil)
+		return
+	}
+	s.adminAudit(r, "project.rename", map[string]any{"folder": p.Folder, "name": p.Name, "old_names": p.OldNames})
+	ok(w, trace, p)
+}
+
+func (s *Server) setProjectAliases(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	if !requireRole(w, r, "admin") || !requireConfirm(r) {
+		return
+	}
+	var req struct {
+		Identifier string   `json:"identifier"`
+		Aliases    []string `json:"aliases"`
+	}
+	_ = json.Unmarshal(bodyBytes(r), &req)
+	p, err := s.projectReg.SetAliases(req.Identifier, req.Aliases)
+	if err != nil {
+		bad(w, trace, statusOf(codeOf(err)), codeOf(err), err.Error(), nil)
+		return
+	}
+	s.adminAudit(r, "project.aliases", map[string]any{"folder": p.Folder, "aliases": p.Aliases})
+	ok(w, trace, p)
 }

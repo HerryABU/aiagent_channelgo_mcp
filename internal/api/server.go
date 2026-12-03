@@ -8,6 +8,7 @@ import (
 	"aiagent_channelgo_mcp/internal/identity"
 	"aiagent_channelgo_mcp/internal/memory"
 	"aiagent_channelgo_mcp/internal/message"
+	"aiagent_channelgo_mcp/internal/project"
 	"net/http"
 	"sync"
 	"time"
@@ -15,16 +16,17 @@ import (
 
 // Server 聚合总线各能力，仅通过 HTTP 对外暴露。
 type Server struct {
-	cfg      config.Config
-	keys     *identity.Registry
-	hints    *hints.Store
-	store    *message.Store
-	bus      *message.Bus
-	mem      *memory.Store
-	audit    *audit.Store
-	roles    map[string]string
-	buckets  map[string]*bucket
-	bucketMu sync.Mutex
+	cfg        config.Config
+	keys       *identity.Registry
+	projectReg *project.Registry
+	hints      *hints.Store
+	store      *message.Store
+	bus        *message.Bus
+	mem        *memory.Store
+	audit      *audit.Store
+	roles      map[string]string
+	buckets    map[string]*bucket
+	bucketMu   sync.Mutex
 }
 
 type bucket struct {
@@ -35,6 +37,10 @@ type bucket struct {
 // New 构建服务端依赖。
 func New(cfg config.Config) (*Server, error) {
 	keys, err := identity.NewRegistry(cfg.Abs("keys.json"))
+	if err != nil {
+		return nil, err
+	}
+	projects, err := project.NewRegistry(cfg.Abs("projects.json"))
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +61,7 @@ func New(cfg config.Config) (*Server, error) {
 		return nil, err
 	}
 	return &Server{
-		cfg: cfg, keys: keys, hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
+		cfg: cfg, keys: keys, projectReg: projects, hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
 		mem: mem, audit: aud, buckets: map[string]*bucket{},
 		roles: map[string]string{
 			cfg.AdminToken: "admin", "channelgo-ops": "ops", "channelgo-readonly": "readonly",
@@ -77,6 +83,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/admin/login", s.login)
 	mux.HandleFunc("GET /v1/admin/summary", s.withAdmin(s.summary))
 	mux.HandleFunc("GET /v1/admin/projects", s.withAdmin(s.projects))
+	mux.HandleFunc("POST /v1/admin/projects", s.withAdmin(s.createProject))
+	mux.HandleFunc("POST /v1/admin/project/rename", s.withAdmin(s.renameProject))
+	mux.HandleFunc("POST /v1/admin/project/aliases", s.withAdmin(s.setProjectAliases))
 	mux.HandleFunc("GET /v1/admin/keys", s.withAdmin(s.listKeys))
 	mux.HandleFunc("POST /v1/admin/keys", s.withAdmin(s.issueKey))
 	mux.HandleFunc("POST /v1/admin/key/status", s.withAdmin(s.changeKeyStatus))

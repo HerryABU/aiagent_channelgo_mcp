@@ -20,11 +20,12 @@ func (s *Server) withAgent(next http.HandlerFunc) http.HandlerFunc {
 			s.reject(w, r, trace, sw, err)
 			return
 		}
-		pid, err := project.Resolve(rec, r.Header.Get("X-Project-Id"), bodyProject(body))
+		p, oldUsed, err := project.Resolve(rec, s.projectReg, r.Header.Get("X-Project-Id"), bodyProject(body))
 		if err != nil {
 			s.reject(w, r, trace, sw, err)
 			return
 		}
+		pid := p.Folder
 		if err := s.allow(rec.ID, rec.RatePerSec); err != nil {
 			s.reject(w, r, trace, sw, err)
 			return
@@ -36,6 +37,8 @@ func (s *Server) withAgent(next http.HandlerFunc) http.HandlerFunc {
 		ctx = context.WithValue(ctx, ctxKeySwitch, sw)
 		ctx = context.WithValue(ctx, ctxKeyBody, body)
 		ctx = context.WithValue(ctx, ctxKeyTrace, trace)
+		ctx = context.WithValue(ctx, ctxKeyProjectInfo, p)
+		ctx = context.WithValue(ctx, ctxKeyOldProject, oldUsed)
 		next(w, r.WithContext(ctx))
 	}
 }

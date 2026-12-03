@@ -5,7 +5,6 @@ import (
 	"aiagent_channelgo_mcp/internal/identity"
 	"encoding/json"
 	"net/http"
-	"sort"
 )
 
 var adminUsers = map[string]struct {
@@ -70,22 +69,6 @@ func (s *Server) domains() map[string]bool {
 		}
 	}
 	return out
-}
-
-func (s *Server) projects(w http.ResponseWriter, r *http.Request) {
-	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	set := map[string]bool{"default": true}
-	for _, rec := range s.keys.List() {
-		for _, p := range rec.Projects {
-			set[p] = true
-		}
-	}
-	list := make([]string, 0, len(set))
-	for p := range set {
-		list = append(list, p)
-	}
-	sort.Strings(list)
-	ok(w, trace, map[string]any{"current": "default", "items": list, "isolation": "字段隔离"})
 }
 
 func (s *Server) listKeys(w http.ResponseWriter, r *http.Request) {
