@@ -1,0 +1,9 @@
+# 运行时数据（key 摘要、消息归档、审计、纪律报告）
+data/
+
+# 本地构建产物
+*.exe
+*.test
+*.out
+channelgo
+channelctl
