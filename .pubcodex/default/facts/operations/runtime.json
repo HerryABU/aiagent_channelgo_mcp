@@ -1,0 +1,17 @@
+{
+  "project_id": "default",
+  "file": "facts/operations/runtime.json",
+  "facts": [
+    {
+      "id": "runtime.server",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-03T21:02:00Z",
+      "commit": "0e26450",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "channelgo 先起 server 再进界面：go run ./cmd/channelgo --addr 127.0.0.1 --port 18080；--cli 与 Web UI 共用同一管理 API；登录为独立页面 /login，token 存本地后跳转 /。"
+    }
+  ]
+}

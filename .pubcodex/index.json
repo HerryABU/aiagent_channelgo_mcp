@@ -5,6 +5,7 @@
     "facts/collaboration/identity.json",
     "facts/collaboration/messages.json",
     "facts/operations/discipline.json",
+    "facts/operations/runtime.json",
     "conflicts/default.json"
   ],
   "allowed_dirs": [
