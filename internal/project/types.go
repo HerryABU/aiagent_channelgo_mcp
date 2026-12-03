@@ -8,6 +8,7 @@ type Project struct {
 	Aliases   []string `json:"aliases"`
 	OldNames  []string `json:"old_names"`
 	CreatedAt string   `json:"created_at"`
+	DeletedAt string   `json:"deleted_at,omitempty"`
 }
 
 // MaxOldNames 是改名后保留的旧标识数量上限。

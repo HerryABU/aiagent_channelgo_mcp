@@ -27,6 +27,18 @@ func validateLabels(labels []string) error {
 	return nil
 }
 
+func sameStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func contains(list []string, v string) bool {
 	for _, item := range list {
 		if item == v {
@@ -53,6 +65,9 @@ func unique(in []string) []string {
 // ownerLocked 查找占用某个标识的项目；调用方需持有锁。
 func (r *Registry) ownerLocked(label string) *Project {
 	for _, p := range r.projects {
+		if p.DeletedAt != "" {
+			continue
+		}
 		if p.Folder == label || p.Name == label || contains(p.Aliases, label) || contains(p.OldNames, label) {
 			return p
 		}
@@ -63,15 +78,21 @@ func (r *Registry) ownerLocked(label string) *Project {
 // findLocked 依次按文件夹、名称、别名、旧标识匹配；调用方需持有锁。
 func (r *Registry) findLocked(identifier string) (*Project, bool, error) {
 	label := normalizeIdentifier(identifier)
-	if p := r.projects[label]; p != nil {
+	if p := r.projects[label]; p != nil && p.DeletedAt == "" {
 		return p, false, nil
 	}
 	for _, p := range r.projects {
+		if p.DeletedAt != "" {
+			continue
+		}
 		if p.Name == label || contains(p.Aliases, label) {
 			return p, false, nil
 		}
 	}
 	for _, p := range r.projects {
+		if p.DeletedAt != "" {
+			continue
+		}
 		if contains(p.OldNames, label) {
 			return p, true, nil
 		}

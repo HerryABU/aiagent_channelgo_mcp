@@ -49,7 +49,9 @@ func (r *Registry) List() []Project {
 	defer r.mu.RUnlock()
 	out := make([]Project, 0, len(r.projects))
 	for _, p := range r.projects {
-		out = append(out, *p)
+		if p.DeletedAt == "" {
+			out = append(out, *p)
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Folder < out[j].Folder })
 	return out
@@ -90,6 +92,9 @@ func (r *Registry) Rename(identifier, newName string) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
+	if p.Name == newName {
+		return nil, &Error{"PROJECT_NO_CHANGE", "项目名称未变化，禁止重复设置"}
+	}
 	if owner := r.ownerLocked(newName); owner != nil && owner.Folder != p.Folder {
 		return nil, &Error{"PROJECT_CONFLICT", "新名称已被其它项目占用"}
 	}
@@ -111,6 +116,9 @@ func (r *Registry) SetAliases(identifier string, aliases []string) (*Project, er
 		return nil, err
 	}
 	clean := unique(aliases)
+	if sameStrings(p.Aliases, clean) {
+		return nil, &Error{"PROJECT_NO_CHANGE", "项目别名未变化，禁止重复设置"}
+	}
 	for _, label := range clean {
 		if owner := r.ownerLocked(label); owner != nil && owner.Folder != p.Folder {
 			return nil, &Error{"PROJECT_CONFLICT", "别名已被其它项目占用: " + label}
@@ -119,6 +127,47 @@ func (r *Registry) SetAliases(identifier string, aliases []string) (*Project, er
 	old := p.Aliases
 	p.Aliases = clean
 	archiveLocked(p, old...)
+	return p, r.persistLocked()
+}
+
+// Delete 软删除项目；存储数据由 API 层移入回收目录，标识释放后可复用。
+func (r *Registry) Delete(identifier string) (*Project, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, _, err := r.findLocked(identifier)
+	if err != nil {
+		return nil, err
+	}
+	if p.DeletedAt != "" {
+		return nil, &Error{"PROJECT_NO_CHANGE", "项目已删除"}
+	}
+	p.DeletedAt = time.Now().UTC().Format(time.RFC3339)
+	archiveLocked(p, p.Folder, p.Name)
+	return p, r.persistLocked()
+}
+
+// ChangeFolder 修改存储文件夹，属于重大变更；旧文件夹进入兼容列表。
+func (r *Registry) ChangeFolder(identifier, newFolder string) (*Project, error) {
+	if !projectPattern.MatchString(newFolder) {
+		return nil, &Error{"PROJECT_FOLDER_INVALID", "项目文件夹只能含字母、数字、点、下划线与连字符"}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, _, err := r.findLocked(identifier)
+	if err != nil {
+		return nil, err
+	}
+	if p.Folder == newFolder {
+		return nil, &Error{"PROJECT_NO_CHANGE", "项目文件夹未变化，禁止重复设置"}
+	}
+	if r.projects[newFolder] != nil {
+		return nil, &Error{"PROJECT_CONFLICT", "目标文件夹已被占用"}
+	}
+	old := p.Folder
+	delete(r.projects, old)
+	p.Folder = newFolder
+	archiveLocked(p, old)
+	r.projects[newFolder] = p
 	return p, r.persistLocked()
 }
 
