@@ -1,0 +1,17 @@
+{
+  "project_id": "default",
+  "file": "facts/operations/frontend.json",
+  "facts": [
+    {
+      "id": "operations.frontend_csr",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-03T21:44:00Z",
+      "commit": "f847c68",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "Web UI 使用 Vue 3 SFC + Element Plus + Vite，按 CSR 客户端渲染；Go 单二进制只托管构建产物与 API。构建顺序为 npm ci && npm run build，再由 go:embed 把 internal/api/web/dist 打入单二进制。"
+    }
+  ]
+}

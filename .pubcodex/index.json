@@ -8,6 +8,7 @@
     "facts/operations/discipline.json",
     "facts/operations/runtime.json",
     "facts/operations/interface.json",
+    "facts/operations/frontend.json",
     "conflicts/default.json"
   ],
   "allowed_dirs": [
