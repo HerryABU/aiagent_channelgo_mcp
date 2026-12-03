@@ -5,6 +5,6 @@ data/
 *.exe
 *.test
 *.out
-channelgo
-channelctl
+/channelgo
+/channelctl
 dist/
