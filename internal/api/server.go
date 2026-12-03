@@ -82,6 +82,9 @@ func New(cfg config.Config) (*Server, error) {
 	}, nil
 }
 
+// KeyRecords 返回 key 签发记录快照，供启动横幅展示项目列表。
+func (s *Server) KeyRecords() []identity.KeyRecord { return s.keys.List() }
+
 // Handler 注册全部路由；Agent 路径与管理路径共用同一端口。
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
