@@ -32,9 +32,14 @@ func disciplineCheck(args []string) {
 	fs := flag.NewFlagSet("discipline", flag.ExitOnError)
 	staged := fs.Bool("staged", false, "仅检查暂存文件")
 	message := fs.String("message", "", "待提交说明")
+	skipCommit := fs.Bool("skip-commit", false, "跳过提交说明校验（pre-commit 阶段使用）")
 	_ = fs.Parse(args)
 
 	files := gitFiles(*staged)
+	if *skipCommit {
+		files = nil
+		*message = ""
+	}
 	msg := *message
 	if msg == "" && !*staged {
 		out, _ := exec.Command("git", "log", "-1", "--pretty=%B").Output()
