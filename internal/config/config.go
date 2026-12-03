@@ -1,0 +1,76 @@
+// Package config 只负责加载与校验部署配置，不承载业务逻辑。
+package config
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+// Config 是 channelgo 的部署级配置；所有阈值集中在此处，便于纪律校验复用。
+type Config struct {
+	Addr          string `json:"addr"`
+	Port          int    `json:"port"`
+	DataDir       string `json:"data_dir"`
+	HintsDir      string `json:"hints_dir"`
+	PubcodexDir   string `json:"pubcodex_dir"`
+	Version       string `json:"version"`
+	MaxPullLimit  int    `json:"max_pull_limit"`
+	QueueSize     int    `json:"queue_size"`
+	MaxFileLines  int    `json:"max_file_lines"`
+	MaxDirFiles   int    `json:"max_dir_files"`
+	MaxCommitFiles int   `json:"max_commit_files"`
+	ViolationFreezeAt int `json:"violation_freeze_at"`
+	BridgeGit     bool   `json:"bridge_git"`
+	AdminToken    string `json:"admin_token"`
+}
+
+// Default 返回可直接运行的默认配置。
+func Default() Config {
+	return Config{
+		Addr: "127.0.0.1", Port: 18080, DataDir: "data",
+		HintsDir: "hints", PubcodexDir: ".pubcodex", Version: "v0.1.0",
+		MaxPullLimit: 200, QueueSize: 256, MaxFileLines: 500,
+		MaxDirFiles: 10, MaxCommitFiles: 12, ViolationFreezeAt: 10,
+		AdminToken: "channelgo-admin",
+	}
+}
+
+// Load 从 JSON 文件覆盖默认配置；缺失字段保留默认值。
+func Load(path string) (Config, error) {
+	cfg := Default()
+	if path == "" {
+		return cfg, nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return cfg, fmt.Errorf("读取配置失败: %w", err)
+	}
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		return cfg, fmt.Errorf("解析配置失败: %w", err)
+	}
+	return cfg, cfg.Validate()
+}
+
+// Validate 拒绝明显错误的部署参数。
+func (c Config) Validate() error {
+	if c.Port < 1 || c.Port > 65535 {
+		return fmt.Errorf("端口非法: %d", c.Port)
+	}
+	if c.Addr == "" || c.MaxPullLimit < 1 || c.QueueSize < 1 {
+		return fmt.Errorf("addr / max_pull_limit / queue_size 不能为空或零")
+	}
+	if c.MaxFileLines < 1 || c.MaxDirFiles < 1 {
+		return fmt.Errorf("纪律阈值不能为零")
+	}
+	return nil
+}
+
+// Abs 返回相对于配置基准目录的绝对路径。
+func (c Config) Abs(rel string) string {
+	if filepath.IsAbs(rel) {
+		return rel
+	}
+	return filepath.Join(c.DataDir, rel)
+}
