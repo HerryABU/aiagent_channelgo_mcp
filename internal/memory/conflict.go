@@ -11,11 +11,11 @@ import (
 
 // Decision 是人工裁决输入；decision 取 A / B / freeze。
 type Decision struct {
-	ConflictID string
-	Decision   string
-	Reason     string
-	Operator   string
-	Commit     string
+	ConflictID string `json:"conflict_id"`
+	Decision   string `json:"decision"`
+	Reason     string `json:"reason"`
+	Operator   string `json:"operator"`
+	Commit     string `json:"commit"`
 }
 
 func (s *Store) loadConflicts() error {
