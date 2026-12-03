@@ -18,6 +18,13 @@
     "IDEMPOTENCY_KEY_REQUIRED": "发送请在请求头带 Idempotency-Key，以保证重复提交不重复投递。",
     "MEMORY_METADATA_REQUIRED": "记忆条目必须带 version/vendor_id/agent_name/written_at/commit。",
     "MEMORY_CONFLICT": "携带期望版本号重试；冲突时先读取当前版本，不允许静默覆盖。",
-    "DISCIPLINE_VIOLATION": "按功能拆分提交、分式记忆与目录分层后重试，详见管理端协作纪律页。"
+    "DISCIPLINE_VIOLATION": "按功能拆分提交、分式记忆与目录分层后重试，详见管理端协作纪律页。",
+    "CHANGE_TICKET_REQUIRED": "项目变更必须先调用 /v1/admin/project/change/prepare 完成前置检查并携带 ticket_id。",
+    "CHANGE_TICKET_INVALID": "变更票据不存在，请重新执行前置检查。",
+    "CHANGE_TICKET_EXPIRED": "变更票据已过期，请重新执行前置检查。",
+    "CHANGE_TICKET_USED": "变更票据已使用，禁止重复设置相同配置。",
+    "CHANGE_TICKET_MISMATCH": "本次变更内容与前置检查不一致，请重新执行前置检查。",
+    "PROJECT_NO_CHANGE": "配置未发生变化，禁止重复设置。",
+    "MAJOR_CHANGE_CONFIRM_REQUIRED": "文件夹变更属重大变更，需填写原因并输入「重大变更」后单独确认。"
   }
 }
