@@ -2,6 +2,7 @@ package memory
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -150,4 +151,54 @@ func (s *Store) SetVisibility(projectID, file, factID string, v Visibility) erro
 		}
 	}
 	return fail("MEMORY_FACT_NOT_FOUND", "记忆条目不存在")
+}
+
+// MoveProject 迁移 .pubcodex 项目分片目录；文件夹变更属于重大变更。
+func (s *Store) MoveProject(oldID, newID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	oldDir, newDir := filepath.Join(s.root, oldID), filepath.Join(s.root, newID)
+	if _, err := os.Stat(newDir); err == nil {
+		return fmt.Errorf("目标记忆目录已存在: %s", newDir)
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	moved := true
+	if err := os.Rename(oldDir, newDir); err != nil {
+		if os.IsNotExist(err) {
+			moved = false
+		} else {
+			return err
+		}
+	}
+	for i := range s.conflict[oldID] {
+		s.conflict[oldID][i].ProjectID = newID
+	}
+	s.conflict[newID] = append(s.conflict[newID], s.conflict[oldID]...)
+	delete(s.conflict, oldID)
+	if moved {
+		err := filepath.Walk(newDir, func(path string, info os.FileInfo, err error) error {
+			if err != nil || info.IsDir() || filepath.Ext(path) != ".json" {
+				return err
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			var e EntryFile
+			if err := json.Unmarshal(b, &e); err != nil {
+				return err
+			}
+			e.ProjectID = newID
+			b, err = json.MarshalIndent(e, "", "  ")
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(path, b, 0o600)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return s.persistConflictsLocked(newID)
 }

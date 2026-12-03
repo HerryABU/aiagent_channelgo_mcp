@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -152,6 +153,37 @@ func (s *Store) ByID(projectID, id string) *Envelope {
 		return nil
 	}
 	return p.byID[id]
+}
+
+// MoveProject 迁移项目归档目录；文件夹变更属于重大变更，需由 API 层先完成前置校验。
+func (s *Store) MoveProject(oldID, newID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.projects[oldID]
+	if p == nil {
+		return nil
+	}
+	if s.projects[newID] != nil {
+		return fmt.Errorf("目标项目归档已存在: %s", newID)
+	}
+	oldDir, newDir := filepath.Join(s.root, oldID), filepath.Join(s.root, newID)
+	if _, err := os.Stat(newDir); err == nil {
+		return fmt.Errorf("目标归档目录已存在: %s", newDir)
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.Rename(oldDir, newDir); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	delete(s.projects, oldID)
+	s.projects[newID] = p
+	for _, env := range p.Messages {
+		env.ProjectID = newID
+	}
+	for _, env := range p.DeadLetters {
+		env.ProjectID = newID
+	}
+	return s.persistLocked(newID)
 }
 
 // SelfCheck 扫描每个项目的记录，检出缺项目维度的归档。
