@@ -21,7 +21,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		User, Password string
 	}
-	_ = json.Unmarshal(bodyBytes(r), &req)
+	_ = json.NewDecoder(r.Body).Decode(&req)
 	u, found := adminUsers[req.User]
 	if !found || u.password != req.Password {
 		bad(w, trace, http.StatusUnauthorized, "ADMIN_LOGIN_FAILED", "用户名或口令错误", nil)

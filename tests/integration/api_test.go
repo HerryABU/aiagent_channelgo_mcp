@@ -265,6 +265,19 @@ func TestMemoryConflictAndDecision(t *testing.T) {
 	}
 }
 
+func TestAdminLogin(t *testing.T) {
+	h := testServer(t).Handler()
+	res := request(t, h, "POST", "/v1/admin/login", nil, map[string]any{"user": "admin", "password": "channelgo-admin"})
+	data := decode(t, res)["data"].(map[string]any)
+	if data["token"] != "channelgo-admin" || data["role"] != "admin" {
+		t.Fatalf("管理端登录失败: %s", res.Body.String())
+	}
+	res = request(t, h, "POST", "/v1/admin/login", nil, map[string]any{"user": "admin", "password": "wrong"})
+	if decode(t, res)["code"] != "ADMIN_LOGIN_FAILED" {
+		t.Fatal("错误口令必须被拒")
+	}
+}
+
 func TestDisciplineReportEndpoint(t *testing.T) {
 	h := testServer(t).Handler()
 	res := request(t, h, "GET", "/v1/admin/discipline", map[string]string{"Authorization": "Bearer channelgo-readonly"}, nil)
