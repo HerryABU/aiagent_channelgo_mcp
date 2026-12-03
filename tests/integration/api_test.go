@@ -278,6 +278,18 @@ func TestAdminLogin(t *testing.T) {
 	}
 }
 
+func TestLoginPageIsStandalone(t *testing.T) {
+	h := testServer(t).Handler()
+	res := request(t, h, "GET", "/login", nil, nil)
+	if res.Code != 200 || !strings.Contains(res.Body.String(), "loginForm") {
+		t.Fatalf("独立登录页不可用: %d %s", res.Code, res.Body.String())
+	}
+	res = request(t, h, "GET", "/", nil, nil)
+	if strings.Contains(res.Body.String(), "id=\"password\"") {
+		t.Fatal("操控台主页不应再内嵌登录表单")
+	}
+}
+
 func TestDisciplineReportEndpoint(t *testing.T) {
 	h := testServer(t).Handler()
 	res := request(t, h, "GET", "/v1/admin/discipline", map[string]string{"Authorization": "Bearer channelgo-readonly"}, nil)

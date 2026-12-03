@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-//go:embed web/index.html web/app.js web/style.css
+//go:embed web/index.html web/login.html web/app.js web/style.css
 var webAssets embed.FS
 
 func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
@@ -15,6 +15,8 @@ func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
 		path = "web/app.js"
 	case "/style.css":
 		path = "web/style.css"
+	case "/login":
+		path = "web/login.html"
 	case "/", "/index.html":
 	default:
 		http.NotFound(w, r)

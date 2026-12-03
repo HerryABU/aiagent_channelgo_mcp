@@ -1,4 +1,9 @@
-const state = { token: '', role: 'readonly', project: 'default', tab: 'events', timer: null };
+const state = {
+  token: localStorage.getItem('channelgo_token') || '',
+  role: localStorage.getItem('channelgo_role') || 'readonly',
+  project: 'default', tab: 'events', timer: null,
+};
+if (!state.token) location.href = '/login';
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -20,22 +25,6 @@ function table(headers, rows) {
 
 function setContent(html) { $('content').innerHTML = html; }
 function showError(err) { setContent('<div class="error">' + esc(err.message || err) + '</div>'); }
-
-async function login() {
-  state.role = $('role').value;
-  const passwords = { readonly: 'channelgo-readonly', ops: 'channelgo-ops', admin: 'channelgo-admin' };
-  $('password').value = passwords[state.role];
-  try {
-    const data = await api('/v1/admin/login', { method: 'POST', body: JSON.stringify({ user: state.role, password: $('password').value }) });
-    state.token = data.token;
-    $('status').textContent = '已登录 · ' + data.role;
-    const projects = await api('/v1/admin/projects');
-    $('project').innerHTML = projects.items.map((p) => '<option>' + esc(p) + '</option>').join('');
-    state.project = projects.current || 'default';
-    $('project').value = state.project;
-    await refresh();
-  } catch (err) { $('status').textContent = '登录失败'; showError(err); }
-}
 
 async function refresh() {
   if (!state.token) return;
@@ -195,17 +184,39 @@ async function renderActions() {
   setContent(table(['时间', '主体', '会话', '行动'], rows));
 }
 
-$('login').onclick = login;
-$('refresh').onclick = refresh;
-$('project').onchange = async (e) => { state.project = e.target.value; await refresh(); };
-$('nav').onclick = (e) => {
-  const btn = e.target.closest('button[data-tab]'); if (!btn) return;
-  state.tab = btn.dataset.tab;
-  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b === btn));
-  renderTab().catch(showError);
-};
-$('auto').onchange = (e) => {
-  clearInterval(state.timer);
-  if (e.target.checked) state.timer = setInterval(() => refresh().catch(() => {}), 4000);
-};
-state.timer = setInterval(() => refresh().catch(() => {}), 4000);
+function logout() {
+  localStorage.removeItem('channelgo_token');
+  localStorage.removeItem('channelgo_role');
+  location.href = '/login';
+}
+
+if (state.token) {
+  $('status').textContent = '已登录 · ' + state.role;
+  $('roleLabel').textContent = '角色 ' + state.role;
+  $('logout').onclick = logout;
+  $('refresh').onclick = refresh;
+  $('project').onchange = async (e) => { state.project = e.target.value; await refresh(); };
+  $('nav').onclick = (e) => {
+    const btn = e.target.closest('button[data-tab]'); if (!btn) return;
+    state.tab = btn.dataset.tab;
+    document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b === btn));
+    renderTab().catch(showError);
+  };
+  $('auto').onchange = (e) => {
+    clearInterval(state.timer);
+    if (e.target.checked) state.timer = setInterval(() => refresh().catch(() => {}), 4000);
+  };
+  (async () => {
+    try {
+      const projects = await api('/v1/admin/projects');
+      $('project').innerHTML = projects.items.map((p) => '<option>' + esc(p) + '</option>').join('');
+      state.project = projects.current || 'default';
+      $('project').value = state.project;
+      await refresh();
+    } catch (err) {
+      if (String(err.message).includes('ADMIN_UNAUTHORIZED')) return logout();
+      showError(err);
+    }
+  })();
+  state.timer = setInterval(() => refresh().catch(() => {}), 4000);
+}

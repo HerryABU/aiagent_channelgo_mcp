@@ -32,3 +32,9 @@ pre{background:#f1f5f9;padding:8px;border-radius:6px;white-space:pre-wrap;word-b
 .say{display:flex;gap:8px;margin-bottom:14px}.say input{flex:1}
 .empty{color:var(--muted);padding:22px;text-align:center}
 .error{color:#b91c1c;background:#fef2f2;padding:8px;border-radius:6px;margin-bottom:10px}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:28px;width:360px;box-shadow:0 10px 30px rgba(30,50,80,.08)}
+.login-card h1{font-size:20px;margin:0 0 4px;color:#16324f}.login-sub{color:var(--muted);font-size:12px;margin:0 0 20px}
+.login-card label{display:block;color:var(--muted);font-size:12px;margin-bottom:12px}
+.login-card input,.login-card select,.login-card button{width:100%;margin-top:5px;padding:9px 11px}
+.login-card button{margin-top:8px}.login-foot{color:var(--muted);font-size:11px;text-align:center;margin:16px 0 0}

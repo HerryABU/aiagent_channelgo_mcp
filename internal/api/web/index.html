@@ -11,11 +11,8 @@
     <div class="brand"><span class="dot"></span> channelgo <small>协作总线操控台</small></div>
     <div class="top-actions">
       <label>项目 <select id="project"></select></label>
-      <label>角色 <select id="role">
-        <option value="readonly">只读</option><option value="ops">运维</option><option value="admin">管理员</option>
-      </select></label>
-      <input id="password" type="password" placeholder="口令" value="channelgo-readonly">
-      <button id="login">登录</button>
+      <span id="roleLabel" class="status"></span>
+      <button id="logout" class="secondary">退出</button>
       <span id="status" class="status">未登录</span>
     </div>
   </header>
