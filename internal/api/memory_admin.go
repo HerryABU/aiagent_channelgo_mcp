@@ -62,7 +62,7 @@ type memoryWriteBody struct {
 
 func (s *Server) writeMemory(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin") || !requireConfirmWrite(w, r) {
 		return
 	}
 	var body memoryWriteBody
@@ -87,7 +87,7 @@ func (s *Server) writeMemory(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) memoryStatus(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin") || !requireConfirmWrite(w, r) {
 		return
 	}
 	var req struct {
@@ -107,7 +107,7 @@ func (s *Server) memoryStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) memoryVisibility(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin") || !requireConfirmWrite(w, r) {
 		return
 	}
 	var req struct {
@@ -132,7 +132,7 @@ func (s *Server) listConflicts(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) decideConflict(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin") || !requireConfirmWrite(w, r) {
 		return
 	}
 	operator, _ := r.Context().Value(ctxKeyOperator).(string)

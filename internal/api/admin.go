@@ -92,7 +92,7 @@ func (s *Server) listKeys(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) issueKey(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin", "ops") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin", "ops") || !requireConfirmWrite(w, r) {
 		return
 	}
 	var req identity.IssueRequest
@@ -117,7 +117,7 @@ func (s *Server) issueKey(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) changeKeyStatus(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin", "ops") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin", "ops") || !requireConfirmWrite(w, r) {
 		return
 	}
 	var req struct {
@@ -142,7 +142,7 @@ func (s *Server) changeKeyStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin", "ops") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin", "ops") || !requireConfirmWrite(w, r) {
 		return
 	}
 	var req struct {
@@ -186,7 +186,7 @@ func (s *Server) violations(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) channelControl(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin", "ops") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin", "ops") || !requireConfirmWrite(w, r) {
 		return
 	}
 	var req struct {

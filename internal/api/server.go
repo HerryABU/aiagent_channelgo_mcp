@@ -9,25 +9,32 @@ import (
 	"aiagent_channelgo_mcp/internal/memory"
 	"aiagent_channelgo_mcp/internal/message"
 	"aiagent_channelgo_mcp/internal/project"
+	"embed"
 	"net/http"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
 
+//go:embed web/dist
+var webDist embed.FS
+
 // Server 聚合总线各能力，仅通过 HTTP 对外暴露。
 type Server struct {
-	cfg        config.Config
-	keys       *identity.Registry
-	projectReg *project.Registry
-	hints      *hints.Store
-	store      *message.Store
-	bus        *message.Bus
-	mem        *memory.Store
-	audit      *audit.Store
-	logs       *audit.LogBuffer
-	roles      map[string]string
-	buckets    map[string]*bucket
-	bucketMu   sync.Mutex
+	cfg           config.Config
+	keys          *identity.Registry
+	projectReg    *project.Registry
+	changeTickets *project.TicketStore
+	hints         *hints.Store
+	store         *message.Store
+	bus           *message.Bus
+	mem           *memory.Store
+	audit         *audit.Store
+	logs          *audit.LogBuffer
+	roles         map[string]string
+	buckets       map[string]*bucket
+	bucketMu      sync.Mutex
 }
 
 type bucket struct {
@@ -62,7 +69,7 @@ func New(cfg config.Config) (*Server, error) {
 		return nil, err
 	}
 	return &Server{
-		cfg: cfg, keys: keys, projectReg: projects, hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
+		cfg: cfg, keys: keys, projectReg: projects, changeTickets: project.NewTicketStore(), hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
 		mem: mem, audit: aud, logs: audit.NewLogBuffer(), buckets: map[string]*bucket{},
 		roles: map[string]string{
 			cfg.AdminToken: "admin", "channelgo-ops": "ops", "channelgo-readonly": "readonly",
@@ -93,6 +100,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/admin/projects", s.withAdmin(s.createProject))
 	mux.HandleFunc("POST /v1/admin/project/rename", s.withAdmin(s.renameProject))
 	mux.HandleFunc("POST /v1/admin/project/aliases", s.withAdmin(s.setProjectAliases))
+	mux.HandleFunc("POST /v1/admin/project/delete", s.withAdmin(s.deleteProject))
+	mux.HandleFunc("POST /v1/admin/project/folder", s.withAdmin(s.changeProjectFolder))
+	mux.HandleFunc("POST /v1/admin/project/change/prepare", s.withAdmin(s.prepareProjectChange))
 	mux.HandleFunc("GET /v1/admin/keys", s.withAdmin(s.listKeys))
 	mux.HandleFunc("POST /v1/admin/keys", s.withAdmin(s.issueKey))
 	mux.HandleFunc("POST /v1/admin/key/status", s.withAdmin(s.changeKeyStatus))
@@ -117,4 +127,33 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/admin/channel", s.withAdmin(s.channelControl))
 	mux.HandleFunc("/", s.ui)
 	return mux
+}
+
+// ui 提供 Vue CSR 构建产物；登录页与操控台是 Vite 多入口。
+func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/")
+	switch path {
+	case "", "index.html", "logs":
+		path = "index.html"
+	case "login":
+		path = "login.html"
+	}
+	if path == "" || strings.Contains(path, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := webDist.ReadFile("web/dist/" + filepath.ToSlash(path))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch filepath.Ext(path) {
+	case ".js":
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	case ".css":
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	case ".html":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	}
+	_, _ = w.Write(b)
 }

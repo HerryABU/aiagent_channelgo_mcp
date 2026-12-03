@@ -11,7 +11,7 @@ import (
 
 func (s *Server) humanSay(w http.ResponseWriter, r *http.Request) {
 	trace, _ := r.Context().Value(ctxKeyTrace).(string)
-	if !requireRole(w, r, "admin", "ops") || !requireConfirm(r) {
+	if !requireRole(w, r, "admin", "ops") || !requireConfirmWrite(w, r) {
 		return
 	}
 	operator, _ := r.Context().Value(ctxKeyOperator).(string)

@@ -82,3 +82,12 @@ func requireConfirm(r *http.Request) bool {
 	_ = json.Unmarshal(bodyBytes(r), &v)
 	return v.Confirm
 }
+
+func requireConfirmWrite(w http.ResponseWriter, r *http.Request) bool {
+	if requireConfirm(r) {
+		return true
+	}
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	bad(w, trace, http.StatusBadRequest, "CONFIRM_REQUIRED", "写操作需显式二次确认 confirm:true", nil)
+	return false
+}
