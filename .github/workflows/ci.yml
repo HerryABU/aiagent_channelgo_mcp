@@ -48,6 +48,7 @@ jobs:
           cache: true
       - name: 交叉构建
         env:
+          CGO_ENABLED: 0
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: |
