@@ -8,6 +8,7 @@ cd "$ROOT"
 mkdir -p dist
 LDFLAGS="-s -w"
 
-CGO_ENABLED=0 go build -trimpath -ldflags "$LDFLAGS" -o dist/channelgo ./cmd/channelgo
+CGO_ENABLED=0 go build -trimpath -ldflags "$LDFLAGS" -o dist/channelgo.new ./cmd/channelgo
+mv -f dist/channelgo.new dist/channelgo
 
 ls -lh dist/channelgo
