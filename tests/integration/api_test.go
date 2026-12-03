@@ -280,8 +280,9 @@ func TestAdminLogin(t *testing.T) {
 
 func TestProjectIdentifiersAndRenameNotice(t *testing.T) {
 	h := testServer(t).Handler()
+	ct := ticket(t, h, map[string]any{"action": "create", "identifier": "demo", "folder": "demo", "name": "演示", "aliases": []string{"show"}})
 	res := request(t, h, "POST", "/v1/admin/projects", adminHeaders(), map[string]any{
-		"folder": "demo", "name": "演示", "aliases": []string{"show"}, "confirm": true,
+		"folder": "demo", "name": "演示", "aliases": []string{"show"}, "ticket_id": ct, "confirm": true,
 	})
 	if decode(t, res)["ok"] != true {
 		t.Fatalf("创建项目失败: %s", res.Body.String())
@@ -309,8 +310,9 @@ func TestProjectIdentifiersAndRenameNotice(t *testing.T) {
 		}
 	}
 
+	rt := ticket(t, h, map[string]any{"action": "rename", "identifier": "演示", "name": "新演示"})
 	res = request(t, h, "POST", "/v1/admin/project/rename", adminHeaders(), map[string]any{
-		"identifier": "演示", "name": "新演示", "confirm": true,
+		"identifier": "演示", "name": "新演示", "ticket_id": rt, "confirm": true,
 	})
 	if decode(t, res)["ok"] != true {
 		t.Fatalf("改名失败: %s", res.Body.String())
@@ -325,8 +327,9 @@ func TestProjectIdentifiersAndRenameNotice(t *testing.T) {
 	}
 
 	for _, name := range []string{"第二", "第三", "第四", "第五"} {
+		rt := ticket(t, h, map[string]any{"action": "rename", "identifier": "新演示", "name": name})
 		res = request(t, h, "POST", "/v1/admin/project/rename", adminHeaders(), map[string]any{
-			"identifier": "新演示", "name": name, "confirm": true,
+			"identifier": "新演示", "name": name, "ticket_id": rt, "confirm": true,
 		})
 		if decode(t, res)["ok"] != true {
 			t.Fatalf("连续改名失败: %s", res.Body.String())
