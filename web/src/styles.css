@@ -1,0 +1,23 @@
+:root { color-scheme: light; }
+body { margin: 0; background: #f5f7fa; color: #1f2933; font-family: "Segoe UI", system-ui, "Microsoft YaHei", sans-serif; }
+.topbar { background: #fff; border-bottom: 1px solid #dfe5ec; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 18px; color: #16324f; }
+.brand small { font-weight: 400; color: #66788a; font-size: 12px; margin-left: 8px; }
+.layout { display: grid; grid-template-columns: 170px 1fr; gap: 14px; padding: 16px 20px; max-width: 1500px; margin: auto; align-items: start; }
+.nav { background: #fff; border: 1px solid #dfe5ec; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.nav button { border: 0; background: transparent; color: #1f2933; text-align: left; padding: 9px 11px; border-radius: 6px; cursor: pointer; }
+.nav button:hover { background: #eef4ff; }
+.nav button.active { background: #2563eb; color: #fff; }
+.panel { background: #fff; border: 1px solid #dfe5ec; border-radius: 10px; min-height: 560px; padding: 14px 16px; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.panel-head h2 { margin: 0; font-size: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 16px 20px 0; max-width: 1500px; margin: auto; }
+.card { background: #fff; border: 1px solid #dfe5ec; border-radius: 10px; padding: 12px; }
+.card .label { font-size: 12px; color: #66788a; }
+.card .value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.login-card { width: 380px; }
+.login-card h1 { font-size: 20px; margin: 0 0 4px; color: #16324f; }
+.login-sub { color: #66788a; font-size: 12px; margin: 0 0 20px; }
+pre { background: #f1f5f9; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; margin: 0; font-size: 12px; }
+.hint { color: #66788a; font-size: 12px; margin: 10px 0; }
