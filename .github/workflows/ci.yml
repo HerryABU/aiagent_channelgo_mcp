@@ -16,7 +16,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: 协作纪律校验
-        run: go run ./cmd/channelctl discipline -skip-commit
+        run: go run ./cmd/channelgo discipline -skip-commit
       - name: 静态检查
         run: go vet ./...
       - name: 单元测试与集成测试
@@ -53,7 +53,6 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           go build -trimpath -ldflags "-s -w" -o dist/${{ matrix.binary }} ./cmd/channelgo
-          go build -trimpath -ldflags "-s -w" -o dist/channelctl-${{ matrix.goos }} ./cmd/channelctl
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.binary }}

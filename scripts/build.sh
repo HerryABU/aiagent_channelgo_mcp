@@ -9,6 +9,5 @@ mkdir -p dist
 LDFLAGS="-s -w"
 
 CGO_ENABLED=0 go build -trimpath -ldflags "$LDFLAGS" -o dist/channelgo ./cmd/channelgo
-CGO_ENABLED=0 go build -trimpath -ldflags "$LDFLAGS" -o dist/channelctl ./cmd/channelctl
 
-ls -lh dist/channelgo dist/channelctl
+ls -lh dist/channelgo
