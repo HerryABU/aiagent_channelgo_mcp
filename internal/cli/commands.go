@@ -16,6 +16,8 @@ const helpText = `可用命令：
   pm new <folder> <name> [别名...]  新建项目（文件夹/名称/别名）
   pm rename <标识> <新名称>         改名，旧名保留 3 个
   pm alias <标识> <别名,别名>       修改别名
+  pm delete <标识>                 删除项目（单项重大变更）
+  pm folder <标识> <文件夹> <原因> 修改文件夹（需输入重大变更）
   watch [session_id]               实时事件或会话消息
   say <session_id> <text...>       以人工身份发言
   pause <agent> | resume <agent>   暂停 / 恢复投递
@@ -161,35 +163,68 @@ func (s *session) print(data map[string]any) error {
 	return nil
 }
 
+func (s *session) changeTicket(action, identifier string, extra map[string]any) (string, error) {
+	body := map[string]any{"action": action, "identifier": identifier}
+	for k, v := range extra {
+		body[k] = v
+	}
+	data, err := s.client.Call("POST", "/v1/admin/project/change/prepare", body)
+	if err != nil {
+		return "", err
+	}
+	ticket, _ := data["ticket"].(map[string]any)
+	id, _ := ticket["ticket_id"].(string)
+	return id, nil
+}
+
 func (s *session) projectAdmin(parts []string) error {
 	if len(parts) < 3 {
-		return fmt.Errorf("用法: pm new|rename|alias ...")
+		return fmt.Errorf("用法: pm new|rename|alias|delete|folder ...")
 	}
+	var action, endpoint, identifier string
+	var payload map[string]any
 	switch parts[1] {
 	case "new":
 		if len(parts) < 4 {
 			return fmt.Errorf("用法: pm new <folder> <name> [别名...]")
 		}
-		return s.post("/v1/admin/projects", map[string]any{
-			"folder": parts[2], "name": parts[3], "aliases": parts[4:], "confirm": true,
-		})
+		action, endpoint, identifier = "create", "/v1/admin/projects", parts[2]
+		payload = map[string]any{"folder": parts[2], "name": parts[3], "aliases": parts[4:]}
 	case "rename":
 		if len(parts) < 4 {
 			return fmt.Errorf("用法: pm rename <标识> <新名称>")
 		}
-		return s.post("/v1/admin/project/rename", map[string]any{
-			"identifier": parts[2], "name": parts[3], "confirm": true,
-		})
+		action, endpoint, identifier = "rename", "/v1/admin/project/rename", parts[2]
+		payload = map[string]any{"identifier": parts[2], "name": parts[3]}
 	case "alias":
 		if len(parts) < 4 {
 			return fmt.Errorf("用法: pm alias <标识> <别名,别名>")
 		}
-		return s.post("/v1/admin/project/aliases", map[string]any{
-			"identifier": parts[2], "aliases": strings.Split(parts[3], ","), "confirm": true,
-		})
+		aliases := strings.Split(parts[3], ",")
+		action, endpoint, identifier = "aliases", "/v1/admin/project/aliases", parts[2]
+		payload = map[string]any{"identifier": parts[2], "aliases": aliases}
+	case "delete":
+		action, endpoint, identifier = "delete", "/v1/admin/project/delete", parts[2]
+		payload = map[string]any{"identifier": parts[2]}
+	case "folder":
+		if len(parts) < 6 || parts[len(parts)-1] != "重大变更" {
+			return fmt.Errorf("用法: pm folder <标识> <文件夹> <原因...> 重大变更")
+		}
+		action, endpoint, identifier = "folder", "/v1/admin/project/folder", parts[2]
+		payload = map[string]any{
+			"identifier": parts[2], "folder": parts[3],
+			"reason": strings.Join(parts[4:len(parts)-1], " "), "major_confirm": "重大变更",
+		}
 	default:
 		return fmt.Errorf("未知 pm 子命令: %s", parts[1])
 	}
+	ticket, err := s.changeTicket(action, identifier, payload)
+	if err != nil {
+		return err
+	}
+	payload["ticket_id"] = ticket
+	payload["confirm"] = true
+	return s.post(endpoint, payload)
 }
 
 func (s *session) memory(parts []string) error {
