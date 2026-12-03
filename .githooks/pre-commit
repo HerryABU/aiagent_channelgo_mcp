@@ -1,4 +1,4 @@
 #!/bin/sh
 # 提交纪律：结构、目录、记忆分片与暂存文件粒度校验，默认阻断。
 set -e
-exec go run ./cmd/channelctl discipline -staged -skip-commit
+exec go run ./cmd/channelgo discipline -staged -skip-commit
