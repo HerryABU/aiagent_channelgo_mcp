@@ -91,7 +91,10 @@ func (s *Server) memoryStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ProjectID, File, FactID, Status string
+		ProjectID string `json:"project_id"`
+		File      string `json:"file"`
+		FactID    string `json:"fact_id"`
+		Status    string `json:"status"`
 	}
 	_ = json.Unmarshal(bodyBytes(r), &req)
 	if err := s.mem.SetStatus(req.ProjectID, req.File, req.FactID, req.Status); err != nil {
@@ -108,8 +111,10 @@ func (s *Server) memoryVisibility(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ProjectID, File, FactID string
-		Visibility              memory.Visibility
+		ProjectID  string            `json:"project_id"`
+		File       string            `json:"file"`
+		FactID     string            `json:"fact_id"`
+		Visibility memory.Visibility `json:"visibility"`
 	}
 	_ = json.Unmarshal(bodyBytes(r), &req)
 	if err := s.mem.SetVisibility(req.ProjectID, req.File, req.FactID, req.Visibility); err != nil {
@@ -132,7 +137,11 @@ func (s *Server) decideConflict(w http.ResponseWriter, r *http.Request) {
 	}
 	operator, _ := r.Context().Value(ctxKeyOperator).(string)
 	var req struct {
-		ProjectID, ConflictID, Decision, Reason, Commit string
+		ProjectID  string `json:"project_id"`
+		ConflictID string `json:"conflict_id"`
+		Decision   string `json:"decision"`
+		Reason     string `json:"reason"`
+		Commit     string `json:"commit"`
 	}
 	_ = json.Unmarshal(bodyBytes(r), &req)
 	_ = req.ProjectID

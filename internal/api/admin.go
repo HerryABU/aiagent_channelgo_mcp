@@ -138,7 +138,8 @@ func (s *Server) changeKeyStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ID, Status string
+		ID     string `json:"id"`
+		Status string `json:"status"`
 	}
 	_ = json.Unmarshal(bodyBytes(r), &req)
 	if err := s.keys.SetStatus(req.ID, req.Status); err != nil {
@@ -161,7 +162,9 @@ func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request) {
 	if !requireRole(w, r, "admin", "ops") || !requireConfirm(r) {
 		return
 	}
-	var req struct{ ID string }
+	var req struct {
+		ID string `json:"id"`
+	}
 	_ = json.Unmarshal(bodyBytes(r), &req)
 	secret, err := s.keys.Rotate(req.ID)
 	if err != nil {

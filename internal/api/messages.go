@@ -27,6 +27,18 @@ func hintMode(r *http.Request) string {
 	return "full"
 }
 
+// withHints 仅在提示非空时下发 data.hints；版本号始终回显。
+func (s *Server) withHints(data map[string]any, sw hints.Switch, mode string, scenes ...string) map[string]any {
+	if data == nil {
+		data = map[string]any{}
+	}
+	if h := s.hints.Bundle(sw, mode, scenes...); len(h) > 0 {
+		data["hints"] = h
+	}
+	data["hints_version"] = s.hints.Version()
+	return data
+}
+
 func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 	rec, pid, triple, sw, trace := agentCtx(r)
 	s.hints.RecordDisabled(sw)
@@ -37,9 +49,8 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		"message_types": []string{"task_request", "task_reply", "status", "task_done", "task_failed"},
 		"delivery":      map[string]any{"modes": []string{"broadcast", "direct"}, "scopes": []string{"domain", "topic", "agents"}},
 		"visibility":    map[string]any{"default": "domain", "private": "仅自己与目标可见"},
-		"hints":         s.hints.Bundle(sw, hintMode(r), "handshake", "session"),
-		"hints_version": s.hints.Version(),
 	}
+	data = s.withHints(data, sw, hintMode(r), "handshake", "session")
 	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "handshake", Actor: triple, TraceID: trace, SourceIP: remoteIP(r)})
 	ok(w, trace, data)
 }
@@ -75,12 +86,10 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "message.send", Actor: triple, TraceID: trace,
 		SourceIP: remoteIP(r), Detail: map[string]any{"message_id": saved.MessageID, "type": saved.Type, "session_id": saved.SessionID}})
-	ok(w, trace, map[string]any{
+	ok(w, trace, s.withHints(map[string]any{
 		"message_id": saved.MessageID, "accepted_at": saved.AcceptedAt,
 		"delivery": saved.Delivery, "visible_to": saved.VisibleTo,
-		"hints":         s.hints.Bundle(sw, hintMode(r), "session", "send"),
-		"hints_version": s.hints.Version(),
-	})
+	}, sw, hintMode(r), "session", "send"))
 }
 
 type pullRequest struct {
@@ -131,12 +140,11 @@ func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "message.pull", Actor: triple, TraceID: trace,
 		SourceIP: remoteIP(r), Detail: map[string]any{"count": len(out), "limit": req.Limit, "after_seq": req.Filter.AfterSeq}})
-	ok(w, trace, map[string]any{
+	ok(w, trace, s.withHints(map[string]any{
 		"items": out, "count": len(out), "next_cursor": next, "has_more": more,
 		"window":    map[string]any{"limit": req.Limit, "max": s.cfg.MaxPullLimit},
 		"server_ts": time.Now().UTC().Format(time.RFC3339),
-		"hints":     s.hints.Bundle(sw, hintMode(r), "pull"), "hints_version": s.hints.Version(),
-	})
+	}, sw, hintMode(r), "pull"))
 }
 
 func envelopeView(env *message.Envelope, detail string) any {
