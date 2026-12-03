@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: 纪律 / 静态检查 / 测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: 协作纪律校验
+        run: go run ./cmd/channelctl discipline -skip-commit
+      - name: 静态检查
+        run: go vet ./...
+      - name: 单元测试与集成测试
+        run: go test ./...
+      - name: 全量构建
+        run: go build ./...
+
+  build:
+    name: 跨平台单二进制构建
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            goos: linux
+            goarch: amd64
+            binary: channelgo-linux-amd64
+          - os: windows-latest
+            goos: windows
+            goarch: amd64
+            binary: channelgo-windows-amd64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: 交叉构建
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          go build -trimpath -ldflags "-s -w" -o dist/${{ matrix.binary }} ./cmd/channelgo
+          go build -trimpath -ldflags "-s -w" -o dist/channelctl-${{ matrix.goos }} ./cmd/channelctl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.binary }}
+          path: dist/
+          if-no-files-found: error
