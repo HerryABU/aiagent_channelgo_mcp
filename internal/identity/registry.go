@@ -32,9 +32,14 @@ type KeyRecord struct {
 
 // IssueRequest 是管理端签发 key 的输入。
 type IssueRequest struct {
-	Name, VendorID, AgentName, Domain string
-	Projects, Channels               []string
-	MaxConcurrent, RatePerSec        int
+	Name          string   `json:"name"`
+	VendorID      string   `json:"vendor_id"`
+	AgentName     string   `json:"agent_name"`
+	Domain        string   `json:"domain"`
+	Projects      []string `json:"projects"`
+	Channels      []string `json:"channels"`
+	MaxConcurrent int      `json:"max_concurrent"`
+	RatePerSec    int      `json:"rate_per_sec"`
 }
 
 // Registry 管理 key 的签发记录，仅持久化摘要。
@@ -54,7 +59,7 @@ func BootstrapRecord() KeyRecord {
 		ID: "BOOTSTRAP-LOCAL", Name: "bootstrap", SecretHash: Hash(BootstrapSecret),
 		LastFour: LastFour(BootstrapSecret), VendorID: "workbuddy", AgentName: "WorkBuddy",
 		Domain: "default", Projects: []string{"default"},
-		Channels: []string{"broadcast", "direct", "topic"},
+		Channels:      []string{"broadcast", "direct", "topic"},
 		MaxConcurrent: 8, RatePerSec: 100, Status: "active", CreatedAt: now(),
 	}
 }
