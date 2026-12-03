@@ -3,36 +3,37 @@ package api
 import (
 	"embed"
 	"net/http"
+	"path/filepath"
+	"strings"
 )
 
-//go:embed web/index.html web/login.html web/app.js web/style.css
-var webAssets embed.FS
+//go:embed web/dist
+var webDist embed.FS
 
+// ui 提供 Vue CSR 构建产物；登录页与操控台是 Vite 多入口。
 func (s *Server) ui(w http.ResponseWriter, r *http.Request) {
-	path := "web/index.html"
-	switch r.URL.Path {
-	case "/app.js":
-		path = "web/app.js"
-	case "/style.css":
-		path = "web/style.css"
-	case "/login":
-		path = "web/login.html"
-	case "/logs", "/", "/index.html":
-	default:
+	path := strings.TrimPrefix(r.URL.Path, "/")
+	switch path {
+	case "", "index.html", "logs":
+		path = "index.html"
+	case "login":
+		path = "login.html"
+	}
+	if path == "" || strings.Contains(path, "..") {
 		http.NotFound(w, r)
 		return
 	}
-	b, err := webAssets.ReadFile(path)
+	b, err := webDist.ReadFile("web/dist/" + filepath.ToSlash(path))
 	if err != nil {
-		http.Error(w, "界面资源缺失", http.StatusInternalServerError)
+		http.NotFound(w, r)
 		return
 	}
-	switch path {
-	case "web/app.js":
+	switch filepath.Ext(path) {
+	case ".js":
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
-	case "web/style.css":
+	case ".css":
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	default:
+	case ".html":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	}
 	_, _ = w.Write(b)
