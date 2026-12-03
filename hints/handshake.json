@@ -1,0 +1,9 @@
+{
+  "version": "v0.1.0",
+  "items": {
+    "handshake": {
+      "brief": "接入需 Bearer key + 身份三元组 + X-Project-Id；消息必带 project_id/delivery.scope；direct 非私密。",
+      "full": "协作契约摘要：1) 请求头必须带 Authorization: Bearer <key>、X-Vendor-Id、X-Agent-Name、X-Key-Id、X-Project-Id；2) 身份三元组由你声明并与 key 签发记录核验，总线不代填；3) 消息类型 task_request/task_reply/status/task_done/task_failed；4) delivery.scope 必填（domain/topic/agents），广播无范围即拒；5) mode=direct 表示主要接收方，同域其他 agent 仍可只读拉取与回放，私密需 visibility=private；6) 写操作带 Idempotency-Key；7) 提交按功能拆分并带厂商身份 trailer；8) 公共记忆分文件、带版本号与身份元数据。"
+    }
+  }
+}

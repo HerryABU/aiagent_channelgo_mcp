@@ -1,0 +1,9 @@
+{
+  "version": "v0.1.0",
+  "items": {
+    "commit": {
+      "brief": "提交按功能拆分，显式列文件；单文件≤500行、单目录源码≤10；commit 带 Vendor-Id/Agent-Name/Key-Id trailer。",
+      "full": "提交前提示：一个 commit 只承载一类功能变更，禁止 git add . 与整仓提交；必须显式列出纳入文件；commit message 写明改动域、原因与下游影响；commit trailer 必须包含 Vendor-Id、Agent-Name、Key-Id，由钩子核验；单源码文件不得超过 500 行，单目录裸源码不得超过 10 个，超限必须拆分子目录；公共组件、类型、常量各归其目录。"
+    }
+  }
+}
