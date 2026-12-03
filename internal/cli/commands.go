@@ -13,6 +13,9 @@ const helpText = `可用命令：
   project <id>                     切换项目
   status                           总览指标
   projects | keys | agents         项目 / Key / Agent 列表
+  pm new <folder> <name> [别名...]  新建项目（文件夹/名称/别名）
+  pm rename <标识> <新名称>         改名，旧名保留 3 个
+  pm alias <标识> <别名,别名>       修改别名
   watch [session_id]               实时事件或会话消息
   say <session_id> <text...>       以人工身份发言
   pause <agent> | resume <agent>   暂停 / 恢复投递
@@ -78,6 +81,8 @@ func (s *session) dispatch(line string) error {
 		return s.show("/v1/admin/summary")
 	case "projects":
 		return s.show("/v1/admin/projects")
+	case "pm":
+		return s.projectAdmin(parts)
 	case "keys":
 		return s.show("/v1/admin/keys")
 	case "agents":
@@ -154,6 +159,37 @@ func (s *session) print(data map[string]any) error {
 		fmt.Fprintln(s.out, key+":", value)
 	}
 	return nil
+}
+
+func (s *session) projectAdmin(parts []string) error {
+	if len(parts) < 3 {
+		return fmt.Errorf("用法: pm new|rename|alias ...")
+	}
+	switch parts[1] {
+	case "new":
+		if len(parts) < 4 {
+			return fmt.Errorf("用法: pm new <folder> <name> [别名...]")
+		}
+		return s.post("/v1/admin/projects", map[string]any{
+			"folder": parts[2], "name": parts[3], "aliases": parts[4:], "confirm": true,
+		})
+	case "rename":
+		if len(parts) < 4 {
+			return fmt.Errorf("用法: pm rename <标识> <新名称>")
+		}
+		return s.post("/v1/admin/project/rename", map[string]any{
+			"identifier": parts[2], "name": parts[3], "confirm": true,
+		})
+	case "alias":
+		if len(parts) < 4 {
+			return fmt.Errorf("用法: pm alias <标识> <别名,别名>")
+		}
+		return s.post("/v1/admin/project/aliases", map[string]any{
+			"identifier": parts[2], "aliases": strings.Split(parts[3], ","), "confirm": true,
+		})
+	default:
+		return fmt.Errorf("未知 pm 子命令: %s", parts[1])
+	}
 }
 
 func (s *session) memory(parts []string) error {

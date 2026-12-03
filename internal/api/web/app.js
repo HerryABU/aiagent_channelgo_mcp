@@ -44,7 +44,8 @@ async function refresh() {
 
 const tabs = {
   events: '实时事件', session: '会话视图', keys: '接入与 Key', channels: '通道与域',
-  memory: '公共记忆', conflicts: '冲突裁决', discipline: '协作纪律', audit: '审计与回放', actions: '行动时间线',
+  projects: '项目管理', memory: '公共记忆', conflicts: '冲突裁决', discipline: '协作纪律',
+  audit: '审计与回放', actions: '行动时间线',
 };
 
 async function renderTab() {
@@ -53,6 +54,7 @@ async function renderTab() {
   if (state.tab === 'session') return renderSession();
   if (state.tab === 'keys') return renderKeys();
   if (state.tab === 'channels') return renderChannels();
+  if (state.tab === 'projects') return renderProjects();
   if (state.tab === 'memory') return renderMemory();
   if (state.tab === 'conflicts') return renderConflicts();
   if (state.tab === 'discipline') return renderDiscipline();
@@ -127,6 +129,39 @@ async function renderChannels() {
   document.querySelectorAll('[data-agent]').forEach((b) => { b.onclick = async () => {
     if (!confirm('确认调整通道投递状态？')) return;
     await api('/v1/admin/channel', { method: 'POST', body: JSON.stringify({ agent: b.dataset.agent, paused: b.dataset.paused === 'true', confirm: true }) });
+    await refresh();
+  }; });
+}
+
+async function renderProjects() {
+  const d = await api('/v1/admin/projects');
+  const canEdit = state.role === 'admin';
+  const rows = (d.items || []).map((p) => '<tr><td>' + esc(p.folder) + '</td><td>' + esc(p.name) +
+    '</td><td>' + esc((p.aliases || []).join(', ')) + '</td><td>' + esc((p.old_names || []).join(', ') || '—') +
+    '</td><td>' + (canEdit ? '<button class="secondary" data-pid="' + esc(p.folder) + '" data-act="rename">改名</button> ' +
+      '<button class="secondary" data-pid="' + esc(p.folder) + '" data-act="alias">改别名</button>' : '—') + '</td></tr>');
+  const form = canEdit ? '<div class="controls"><input id="pFolder" placeholder="文件夹"><input id="pName" placeholder="项目名称">' +
+    '<input id="pAliases" placeholder="别名，逗号分隔"><button id="pCreate">新建项目</button></div>' +
+    '<p class="login-foot">文件夹是存储身份不可改；名称与别名可改，旧标识最多保留 ' + esc(d.max_old_names) + ' 个。</p>' : '';
+  setContent(form + table(['文件夹', '名称', '别名', '旧标识（最多 3）', '操作'], rows));
+  if (!canEdit) return;
+  $('pCreate').onclick = async () => {
+    if (!confirm('确认新建项目？')) return;
+    await api('/v1/admin/projects', { method: 'POST', body: JSON.stringify({
+      folder: $('pFolder').value, name: $('pName').value,
+      aliases: $('pAliases').value.split(',').map((s) => s.trim()).filter(Boolean), confirm: true }) });
+    await refresh();
+  };
+  document.querySelectorAll('[data-pid]').forEach((b) => { b.onclick = async () => {
+    if (b.dataset.act === 'rename') {
+      const name = prompt('新项目名称：'); if (!name) return;
+      await api('/v1/admin/project/rename', { method: 'POST', body: JSON.stringify({
+        identifier: b.dataset.pid, name, confirm: true }) });
+    } else {
+      const raw = prompt('新别名（逗号分隔）：'); if (raw === null) return;
+      await api('/v1/admin/project/aliases', { method: 'POST', body: JSON.stringify({
+        identifier: b.dataset.pid, aliases: raw.split(',').map((s) => s.trim()).filter(Boolean), confirm: true }) });
+    }
     await refresh();
   }; });
 }
@@ -209,7 +244,8 @@ if (state.token) {
   (async () => {
     try {
       const projects = await api('/v1/admin/projects');
-      $('project').innerHTML = projects.items.map((p) => '<option>' + esc(p) + '</option>').join('');
+      $('project').innerHTML = projects.items.map((p) =>
+        '<option value="' + esc(p.folder) + '">' + esc(p.name) + ' (' + esc(p.folder) + ')</option>').join('');
       state.project = projects.current || 'default';
       $('project').value = state.project;
       await refresh();
