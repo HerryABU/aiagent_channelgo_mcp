@@ -373,7 +373,7 @@ func TestLogConsoleAggregates(t *testing.T) {
 func TestLoginPageIsStandalone(t *testing.T) {
 	h := testServer(t).Handler()
 	res := request(t, h, "GET", "/login", nil, nil)
-	if res.Code != 200 || !strings.Contains(res.Body.String(), "loginForm") {
+	if res.Code != 200 || !strings.Contains(res.Body.String(), "id=\"app\"") || !strings.Contains(res.Body.String(), "/assets/login-") {
 		t.Fatalf("独立登录页不可用: %d %s", res.Code, res.Body.String())
 	}
 	res = request(t, h, "GET", "/", nil, nil)
