@@ -1,0 +1,17 @@
+{
+  "project_id": "default",
+  "file": "facts/collaboration/identity.json",
+  "facts": [
+    {
+      "id": "identity.triple",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-03T20:55:00Z",
+      "commit": "47048a8",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "身份三元组由发起方声明并与 key 签发记录核验，总线不得代填或推断；git 提交需带 Vendor-Id/Agent-Name/Key-Id trailer。"
+    }
+  ]
+}

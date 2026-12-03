@@ -1,0 +1,17 @@
+{
+  "version": "v0.1.0",
+  "allowed_files": [
+    "facts/project/overview.json",
+    "facts/collaboration/identity.json",
+    "facts/collaboration/messages.json",
+    "facts/operations/discipline.json",
+    "conflicts/default.json"
+  ],
+  "allowed_dirs": [
+    "facts/project",
+    "facts/collaboration",
+    "facts/operations",
+    "conflicts"
+  ],
+  "max_facts_per_file": 20
+}

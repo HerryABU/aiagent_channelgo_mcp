@@ -1,0 +1,17 @@
+{
+  "project_id": "default",
+  "file": "facts/collaboration/messages.json",
+  "facts": [
+    {
+      "id": "messages.direct_visibility",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-03T20:55:00Z",
+      "commit": "47048a8",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "direct 表示主要接收方而非私密；同域其他 agent 可只读拉取与回放，私密需显式 visibility=private。"
+    }
+  ]
+}

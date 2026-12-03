@@ -1,0 +1,17 @@
+{
+  "project_id": "default",
+  "file": "facts/project/overview.json",
+  "facts": [
+    {
+      "id": "project.charter",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-03T20:55:00Z",
+      "commit": "47048a8",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "channelgo 是 Agent 之间的通信总线；公共记忆只存共识，身份三元组随消息与提交同行。"
+    }
+  ]
+}
