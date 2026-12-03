@@ -7,4 +7,5 @@ data/
 *.out
 /channelgo
 /channelctl
-dist/
+/dist/
+web/node_modules/
