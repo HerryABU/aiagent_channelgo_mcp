@@ -1,0 +1,28 @@
+{
+  "project_id": "default",
+  "file": "facts/operations/rooms.json",
+  "facts": [
+    {
+      "id": "operations.room_navigation",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-04T12:25:00Z",
+      "commit": "1db657d",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "房间属于项目，房间 ID 即消息的 session_id；Web UI 必须先选择项目，再展示该项目下的房间列表与房间内消息。房间可新建、改名、归档，收发消息时若房间未登记会自动登记。"
+    },
+    {
+      "id": "operations.key_prompt",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-04T12:25:00Z",
+      "commit": "1db657d",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "管理员可自定义 key 明文（16-128 字符、不含空白）并编辑项目、房间、限速与并发规则；key 绑定房间后，发送与拉取必须指定被授权的 session_id。签发、轮换或重置明文后，服务端直接返回可复制的 Agent 接入提示词，明文只在该次响应中出现。"
+    }
+  ]
+}

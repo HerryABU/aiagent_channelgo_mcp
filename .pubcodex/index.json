@@ -10,6 +10,7 @@
     "facts/operations/runtime.json",
     "facts/operations/interface.json",
     "facts/operations/frontend.json",
+    "facts/operations/rooms.json",
     "conflicts/default.json"
   ],
   "allowed_dirs": [
