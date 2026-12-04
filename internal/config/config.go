@@ -10,20 +10,20 @@ import (
 
 // Config 是 channelgo 的部署级配置；所有阈值集中在此处，便于纪律校验复用。
 type Config struct {
-	Addr          string `json:"addr"`
-	Port          int    `json:"port"`
-	DataDir       string `json:"data_dir"`
-	HintsDir      string `json:"hints_dir"`
-	PubcodexDir   string `json:"pubcodex_dir"`
-	Version       string `json:"version"`
-	MaxPullLimit  int    `json:"max_pull_limit"`
-	QueueSize     int    `json:"queue_size"`
-	MaxFileLines  int    `json:"max_file_lines"`
-	MaxDirFiles   int    `json:"max_dir_files"`
-	MaxCommitFiles int   `json:"max_commit_files"`
-	ViolationFreezeAt int `json:"violation_freeze_at"`
-	BridgeGit     bool   `json:"bridge_git"`
-	AdminToken    string `json:"admin_token"`
+	Addr              string `json:"addr"`
+	Port              int    `json:"port"`
+	DataDir           string `json:"data_dir"`
+	HintsDir          string `json:"hints_dir"`
+	PubcodexDir       string `json:"pubcodex_dir"`
+	Version           string `json:"version"`
+	MaxPullLimit      int    `json:"max_pull_limit"`
+	QueueSize         int    `json:"queue_size"`
+	MaxFileLines      int    `json:"max_file_lines"`
+	MaxDirFiles       int    `json:"max_dir_files"`
+	MaxCommitFiles    int    `json:"max_commit_files"`
+	ViolationFreezeAt int    `json:"violation_freeze_at"`
+	BridgeGit         bool   `json:"bridge_git"`
+	AdminToken        string `json:"admin_token"`
 }
 
 // Default 返回可直接运行的默认配置。
@@ -34,6 +34,48 @@ func Default() Config {
 		MaxPullLimit: 200, QueueSize: 256, MaxFileLines: 500,
 		MaxDirFiles: 10, MaxCommitFiles: 12, ViolationFreezeAt: 10,
 		AdminToken: "channelgo-admin",
+	}
+}
+
+// DefaultPaths 是未显式指定 --config 时按顺序查找的配置文件位置；
+// 首个存在的文件生效，都不存在则使用内置默认值。
+var DefaultPaths = []string{
+	"channelgo.json",
+	filepath.Join("configs", "channelgo.json"),
+	filepath.Join("configs", "config.json"),
+}
+
+// Locate 决定实际使用的配置文件：--config 显式参数 > 环境变量 CHANNELGO_CONFIG > DefaultPaths。
+// 返回空串表示没有可用配置文件，调用方按内置默认值运行。
+func Locate(explicit string) string {
+	if explicit != "" {
+		return explicit
+	}
+	if p := os.Getenv("CHANNELGO_CONFIG"); p != "" {
+		return p
+	}
+	for _, p := range DefaultPaths {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
+}
+
+// LoadResolved 加载配置并回显实际使用的配置文件路径（空串表示全部走内置默认值）。
+func LoadResolved(explicit string) (Config, string, error) {
+	path := Locate(explicit)
+	cfg, err := Load(path)
+	return cfg, path, err
+}
+
+// Override 用启动参数覆盖监听地址与端口；零值代表命令行未指定，保留配置文件或默认值。
+func (c *Config) Override(addr string, port int) {
+	if addr != "" {
+		c.Addr = addr
+	}
+	if port != 0 {
+		c.Port = port
 	}
 }
 
