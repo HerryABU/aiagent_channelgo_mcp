@@ -18,16 +18,20 @@ import (
 
 // Stat 描述仓库（或其中子目录）最近若干次提交的规模。
 type Stat struct {
-	Available bool   `json:"available"`
-	Mapped    bool   `json:"mapped"`
-	Repo      string `json:"repo,omitempty"`
-	Branch    string `json:"branch,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	Commits   int    `json:"commits"`
-	Files     int    `json:"files"`
-	Added     int    `json:"added"`
-	Deleted   int    `json:"deleted"`
-	Error     string `json:"error,omitempty"`
+	Available bool     `json:"available"`
+	Mapped    bool     `json:"mapped"`
+	Repo      string   `json:"repo,omitempty"`
+	RepoPath  string   `json:"repo_path,omitempty"`
+	Path      string   `json:"path,omitempty"`
+	Source    string   `json:"source,omitempty"`
+	Branch    string   `json:"branch,omitempty"`
+	Scope     string   `json:"scope,omitempty"`
+	Commits   int      `json:"commits"`
+	Files     int      `json:"files"`
+	Added     int      `json:"added"`
+	Deleted   int      `json:"deleted"`
+	Error     string   `json:"error,omitempty"`
+	Notes     []string `json:"notes,omitempty"`
 }
 
 const (
@@ -74,7 +78,7 @@ func Read(dir, sub string, limit int) Stat {
 		return Stat{Error: trimErr(err)}
 	}
 	root = strings.TrimSpace(root)
-	stat := Stat{Available: true, Mapped: true, Repo: filepath.Base(root), Scope: "repository"}
+	stat := Stat{Available: true, Mapped: true, Repo: filepath.Base(root), RepoPath: root, Scope: "repository"}
 	if branch, err := git(root, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		stat.Branch = strings.TrimSpace(branch)
 	}
