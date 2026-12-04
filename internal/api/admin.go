@@ -142,14 +142,12 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 			projectKeys++
 			agents[k.AgentName] = true
 		}
-		stat := gitstat.Stat{Error: "工作目录不可用"}
-		if wdErr == nil {
-			stat = gitstat.Cached(wd, p.Folder, 200)
-		}
+		stat := gitstat.CachedResolve(s.gitTarget(p))
 		items = append(items, map[string]any{
 			"folder": p.Folder, "name": p.Name, "aliases": p.Aliases, "old_names": p.OldNames,
 			"created_at": p.CreatedAt, "rooms": rooms, "sessions": len(sessions),
 			"messages": messages, "keys": projectKeys, "last_at": last, "git": stat,
+			"git_bound": s.gitb.Get(p.Folder),
 		})
 		totals["projects"]++
 		totals["rooms"] += rooms
@@ -160,7 +158,9 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 
 	repo := gitstat.Stat{Error: "工作目录不可用"}
 	if wdErr == nil {
-		repo = gitstat.Cached(wd, "", 200)
+		repo = gitstat.Cached(wd, "", gitLimit(s.cfg))
+		repo.Source = gitstat.SourceCwd
+		repo.Path = wd
 	}
 	totals["agents"] = len(agents)
 	ok(w, trace, map[string]any{

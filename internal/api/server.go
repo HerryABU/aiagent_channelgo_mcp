@@ -4,6 +4,7 @@ package api
 import (
 	"aiagent_channelgo_mcp/internal/audit"
 	"aiagent_channelgo_mcp/internal/config"
+	"aiagent_channelgo_mcp/internal/gitstat"
 	"aiagent_channelgo_mcp/internal/hints"
 	"aiagent_channelgo_mcp/internal/identity"
 	"aiagent_channelgo_mcp/internal/memory"
@@ -34,6 +35,7 @@ type Server struct {
 	mem           *memory.Store
 	audit         *audit.Store
 	logs          *audit.LogBuffer
+	gitb          *gitstat.BindingStore
 	roles         map[string]string
 	buckets       map[string]*bucket
 	bucketMu      sync.Mutex
@@ -74,9 +76,16 @@ func New(cfg config.Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	gitb, err := gitstat.NewBindingStore(cfg.Abs("git_bindings.json"))
+	if err != nil {
+		return nil, err
+	}
+	for folder, path := range cfg.GitProjects {
+		_ = gitb.Seed(folder, path)
+	}
 	return &Server{
 		cfg: cfg, keys: keys, projectReg: projects, changeTickets: project.NewTicketStore(), hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
-		rooms: rooms, mem: mem, audit: aud, logs: audit.NewLogBuffer(), buckets: map[string]*bucket{},
+		rooms: rooms, mem: mem, audit: aud, logs: audit.NewLogBuffer(), gitb: gitb, buckets: map[string]*bucket{},
 		roles: map[string]string{
 			cfg.AdminToken: "admin", "channelgo-ops": "ops", "channelgo-readonly": "readonly",
 		},
@@ -103,6 +112,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/admin/login", s.login)
 	mux.HandleFunc("GET /v1/admin/summary", s.withAdmin(s.summary))
 	mux.HandleFunc("GET /v1/admin/overview", s.withAdmin(s.overview))
+	mux.HandleFunc("GET /v1/admin/git/probe", s.withAdmin(s.gitProbe))
+	mux.HandleFunc("POST /v1/admin/git/bind", s.withAdmin(s.gitBind))
 	mux.HandleFunc("GET /v1/admin/projects", s.withAdmin(s.projects))
 	mux.HandleFunc("POST /v1/admin/projects", s.withAdmin(s.createProject))
 	mux.HandleFunc("POST /v1/admin/project/rename", s.withAdmin(s.renameProject))
