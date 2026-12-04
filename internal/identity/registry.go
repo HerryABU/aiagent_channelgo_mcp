@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -23,6 +24,7 @@ type KeyRecord struct {
 	Domain        string   `json:"domain"`
 	Projects      []string `json:"projects"`
 	Channels      []string `json:"channels"`
+	Rooms         []string `json:"rooms,omitempty"`
 	MaxConcurrent int      `json:"max_concurrent"`
 	RatePerSec    int      `json:"rate_per_sec"`
 	Status        string   `json:"status"`
@@ -30,7 +32,7 @@ type KeyRecord struct {
 	RevokedAt     string   `json:"revoked_at,omitempty"`
 }
 
-// IssueRequest 是管理端签发 key 的输入。
+// IssueRequest 是管理端签发 key 的输入；Secret 非空时使用管理员自定义明文。
 type IssueRequest struct {
 	Name          string   `json:"name"`
 	VendorID      string   `json:"vendor_id"`
@@ -38,8 +40,10 @@ type IssueRequest struct {
 	Domain        string   `json:"domain"`
 	Projects      []string `json:"projects"`
 	Channels      []string `json:"channels"`
+	Rooms         []string `json:"rooms"`
 	MaxConcurrent int      `json:"max_concurrent"`
 	RatePerSec    int      `json:"rate_per_sec"`
+	Secret        string   `json:"secret"`
 }
 
 // Registry 管理 key 的签发记录，仅持久化摘要。
@@ -91,22 +95,33 @@ func NewRegistry(path string) (*Registry, error) {
 	return r, r.persistLocked()
 }
 
-// Issue 签发新 key，明文仅通过返回值展示一次。
+// Issue 签发新 key，明文仅通过返回值展示一次；管理员可指定自定义明文。
 func (r *Registry) Issue(req IssueRequest) (string, *KeyRecord, error) {
 	if req.VendorID == "" || req.AgentName == "" || len(req.Projects) == 0 {
 		return "", nil, fail("KEY_ISSUE_INVALID", "厂商、agent 名与项目集合必填")
 	}
-	secret, err := randomSecret()
-	if err != nil {
-		return "", nil, err
+	secret := strings.TrimSpace(req.Secret)
+	if secret != "" {
+		if err := ValidateSecret(secret); err != nil {
+			return "", nil, err
+		}
+	} else {
+		var err error
+		secret, err = randomSecret()
+		if err != nil {
+			return "", nil, err
+		}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if _, exists := r.byHash[Hash(secret)]; exists {
+		return "", nil, fail("KEY_CONFLICT", "该 key 明文已被占用，请更换")
+	}
 	id := "K-" + secret[:8]
 	rec := KeyRecord{
 		ID: id, Name: req.Name, SecretHash: Hash(secret), LastFour: LastFour(secret),
 		VendorID: req.VendorID, AgentName: req.AgentName, Domain: req.Domain,
-		Projects: req.Projects, Channels: req.Channels,
+		Projects: req.Projects, Channels: req.Channels, Rooms: req.Rooms,
 		MaxConcurrent: req.MaxConcurrent, RatePerSec: req.RatePerSec,
 		Status: "active", CreatedAt: now(),
 	}
@@ -160,44 +175,6 @@ func (r *Registry) Authenticate(h http.Header) (*KeyRecord, error) {
 		return nil, fail("IDENTITY_MISMATCH", "身份三元组与 key 签发记录不一致")
 	}
 	return rec, nil
-}
-
-// SetStatus 冻结、恢复或吊销指定 key。
-func (r *Registry) SetStatus(id, status string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	rec, ok := r.keys[id]
-	if !ok {
-		return fail("KEY_NOT_FOUND", "key 不存在")
-	}
-	if status != "active" && status != "frozen" && status != "revoked" {
-		return fail("KEY_STATUS_INVALID", "状态必须是 active/frozen/revoked")
-	}
-	rec.Status = status
-	if status == "revoked" {
-		rec.RevokedAt = now()
-	}
-	return r.persistLocked()
-}
-
-// Rotate 轮换 key，返回新明文并作废旧明文。
-func (r *Registry) Rotate(id string) (string, error) {
-	secret, err := randomSecret()
-	if err != nil {
-		return "", err
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	rec, ok := r.keys[id]
-	if !ok {
-		return "", fail("KEY_NOT_FOUND", "key 不存在")
-	}
-	delete(r.byHash, rec.SecretHash)
-	rec.SecretHash = Hash(secret)
-	rec.LastFour = LastFour(secret)
-	rec.CreatedAt = now()
-	r.byHash[rec.SecretHash] = id
-	return secret, r.persistLocked()
 }
 
 // List 返回按 ID 排序的签发记录快照，不含可用明文。
