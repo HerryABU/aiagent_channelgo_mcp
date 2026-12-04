@@ -11,17 +11,7 @@
   </div>
 
   <div v-if="!project" class="gate">
-    <h2>先选择一个项目</h2>
-    <p class="hint">项目之间数据隔离；选定项目后才会展示它下面的房间、会话与接入配置。</p>
-    <div class="gate-grid">
-      <div v-for="p in projects" :key="p.folder" class="gate-card" @click="chooseProject(p.folder)">
-        <div class="gate-name">{{ p.name }}</div>
-        <div class="gate-folder">文件夹：{{ p.folder }}</div>
-        <div class="gate-alias">别名：{{ (p.aliases || []).join('、') || '—' }}</div>
-        <el-button size="small" type="primary" style="margin-top:10px">进入</el-button>
-      </div>
-    </div>
-    <el-empty v-if="!projects.length" description="还没有项目，请到项目管理页新建" />
+    <Home :project="project" :role="userRole" :refresh-key="refreshKey" @enter="chooseProject" @manage="manageProject" />
   </div>
 
   <template v-else>
@@ -40,7 +30,8 @@
           <h2>{{ tabs.find((t) => t.key === tab)?.label }}<small class="panel-sub">{{ currentProjectLabel }}</small></h2>
           <el-button size="small" @click="load">刷新</el-button>
         </div>
-        <component :is="views[tab]" :project="project" :role="userRole" :refresh-key="refreshKey" />
+        <component :is="views[tab]" :project="project" :role="userRole" :refresh-key="refreshKey"
+          @enter="enterProject" @manage="manageProject" />
       </div>
     </div>
   </template>
@@ -49,6 +40,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { api, clearSession, query, role as savedRole } from './api.js';
+import Home from './views/Home.vue';
 import Logs from './views/Logs.vue';
 import Rooms from './views/Rooms.vue';
 import Events from './views/Events.vue';
@@ -58,6 +50,7 @@ import Memory from './views/Memory.vue';
 import Audit from './views/Audit.vue';
 
 const tabs = [
+  { key: 'home', label: '项目概览' },
   { key: 'rooms', label: '房间' },
   { key: 'logs', label: '日志控制台' },
   { key: 'events', label: '会话与事件' },
@@ -66,8 +59,8 @@ const tabs = [
   { key: 'memory', label: '公共记忆与裁决' },
   { key: 'audit', label: '审计与行动' },
 ];
-const views = { rooms: Rooms, logs: Logs, events: Events, access: Access, projects: Projects, memory: Memory, audit: Audit };
-const tab = ref('rooms');
+const views = { home: Home, rooms: Rooms, logs: Logs, events: Events, access: Access, projects: Projects, memory: Memory, audit: Audit };
+const tab = ref('home');
 const project = ref(localStorage.getItem('channelgo_project') || '');
 const projects = ref([]);
 const summary = ref({});
@@ -100,8 +93,9 @@ async function load() {
     if (project.value && !projects.value.some((item) => item.folder === project.value)) {
       chooseProject('');
     }
-    if (!project.value) return;
-    summary.value = await api('GET', '/v1/admin/summary?' + query({ project_id: project.value }));
+    if (project.value) {
+      summary.value = await api('GET', '/v1/admin/summary?' + query({ project_id: project.value }));
+    }
     refreshKey.value++;
   } catch (err) {
     if (err.code === 'ADMIN_UNAUTHORIZED') return logout();
@@ -113,9 +107,20 @@ function chooseProject(folder) {
   if (project.value) localStorage.setItem('channelgo_project', project.value);
   else localStorage.removeItem('channelgo_project');
   if (project.value) {
-    tab.value = 'rooms';
+    tab.value = 'home';
     load();
   }
+}
+
+function manageProject(folder) {
+  chooseProject(folder);
+  tab.value = 'projects';
+}
+
+// 「进入项目」直接落到房间列表，概览仍可从左侧导航回看。
+function enterProject(folder) {
+  chooseProject(folder);
+  tab.value = 'rooms';
 }
 
 function logout() {
