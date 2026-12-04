@@ -30,7 +30,7 @@ type Config struct {
 func Default() Config {
 	return Config{
 		Addr: "127.0.0.1", Port: 18080, DataDir: "data",
-		HintsDir: "hints", PubcodexDir: ".pubcodex", Version: "v0.1.0",
+		HintsDir: "hints", PubcodexDir: ".pubcodex", Version: "v0.0.6",
 		MaxPullLimit: 200, QueueSize: 256, MaxFileLines: 500,
 		MaxDirFiles: 10, MaxCommitFiles: 12, ViolationFreezeAt: 10,
 		AdminToken: "channelgo-admin",
