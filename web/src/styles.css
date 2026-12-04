@@ -11,6 +11,25 @@ body { margin: 0; background: #f5f7fa; color: #1f2933; font-family: "Segoe UI", 
 .panel { background: #fff; border: 1px solid #dfe5ec; border-radius: 10px; min-height: 560px; padding: 14px 16px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .panel-head h2 { margin: 0; font-size: 16px; }
+.panel-sub { font-weight: 400; color: #66788a; font-size: 12px; margin-left: 8px; }
+.gate { max-width: 1100px; margin: 32px auto; padding: 0 20px; }
+.gate h2 { margin: 0 0 6px; font-size: 20px; color: #16324f; }
+.gate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; }
+.gate-card { background: #fff; border: 1px solid #dfe5ec; border-radius: 10px; padding: 16px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.gate-card:hover { border-color: #2563eb; box-shadow: 0 4px 14px rgba(37, 99, 235, .12); }
+.gate-name { font-weight: 700; font-size: 16px; color: #16324f; }
+.gate-folder, .gate-alias { font-size: 12px; color: #66788a; margin-top: 6px; }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.room-card { border: 1px solid #dfe5ec; border-radius: 8px; padding: 12px; cursor: pointer; background: #fbfcfe; }
+.room-card:hover { border-color: #2563eb; }
+.room-card.active { border-color: #2563eb; background: #eef4ff; }
+.room-title { font-weight: 600; color: #16324f; }
+.room-meta { font-size: 12px; color: #66788a; margin-top: 6px; }
+.chat { border: 1px solid #dfe5ec; border-radius: 8px; padding: 10px; background: #fbfcfe; max-height: 380px; overflow: auto; }
+.msg { border-bottom: 1px dashed #e2e8f0; padding: 8px 0; }
+.msg:last-child { border-bottom: 0; }
+.msg-head { font-size: 12px; color: #66788a; display: flex; justify-content: space-between; gap: 10px; }
+.msg-body { white-space: pre-wrap; word-break: break-word; margin-top: 4px; font-size: 13px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 16px 20px 0; max-width: 1500px; margin: auto; }
 .card { background: #fff; border: 1px solid #dfe5ec; border-radius: 10px; padding: 12px; }
 .card .label { font-size: 12px; color: #66788a; }
