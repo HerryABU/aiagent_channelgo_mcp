@@ -2,9 +2,12 @@ package api
 
 import (
 	"aiagent_channelgo_mcp/internal/audit"
+	"aiagent_channelgo_mcp/internal/gitstat"
 	"aiagent_channelgo_mcp/internal/identity"
 	"encoding/json"
 	"net/http"
+	"os"
+	"time"
 )
 
 var adminUsers = map[string]struct {
@@ -110,4 +113,67 @@ func (s *Server) channelControl(w http.ResponseWriter, r *http.Request) {
 	s.bus.SetPaused(req.Agent, req.Paused)
 	s.adminAudit(r, "channel.control", map[string]any{"agent": req.Agent, "paused": req.Paused})
 	ok(w, trace, map[string]any{"agent": req.Agent, "paused": req.Paused})
+}
+
+// overview 汇总首页数据：项目清单、房间/会话/消息/接入计数，以及仓库 git 增删。
+func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	wd, wdErr := os.Getwd()
+	keys := s.keys.List()
+	agents := map[string]bool{}
+	totals := map[string]int{"projects": 0, "rooms": 0, "sessions": 0, "messages": 0, "keys": 0}
+	items := make([]map[string]any, 0, len(keys)+1)
+
+	for _, p := range s.projectReg.List() {
+		sessions := s.store.Sessions(p.Folder)
+		messages, last := 0, ""
+		for _, st := range sessions {
+			messages += st.Count
+			if st.LastAt > last {
+				last = st.LastAt
+			}
+		}
+		rooms := len(s.rooms.List(p.Folder))
+		projectKeys := 0
+		for _, k := range keys {
+			if k.Status != "active" || !containsStr(k.Projects, p.Folder) {
+				continue
+			}
+			projectKeys++
+			agents[k.AgentName] = true
+		}
+		stat := gitstat.Stat{Error: "工作目录不可用"}
+		if wdErr == nil {
+			stat = gitstat.Cached(wd, p.Folder, 200)
+		}
+		items = append(items, map[string]any{
+			"folder": p.Folder, "name": p.Name, "aliases": p.Aliases, "old_names": p.OldNames,
+			"created_at": p.CreatedAt, "rooms": rooms, "sessions": len(sessions),
+			"messages": messages, "keys": projectKeys, "last_at": last, "git": stat,
+		})
+		totals["projects"]++
+		totals["rooms"] += rooms
+		totals["sessions"] += len(sessions)
+		totals["messages"] += messages
+		totals["keys"] += projectKeys
+	}
+
+	repo := gitstat.Stat{Error: "工作目录不可用"}
+	if wdErr == nil {
+		repo = gitstat.Cached(wd, "", 200)
+	}
+	totals["agents"] = len(agents)
+	ok(w, trace, map[string]any{
+		"totals": totals, "items": items, "git": repo,
+		"generated_at": time.Now().Format(time.RFC3339),
+	})
+}
+
+func containsStr(list []string, v string) bool {
+	for _, item := range list {
+		if item == v {
+			return true
+		}
+	}
+	return false
 }

@@ -102,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/agents/subscribe", s.withAgent(s.agentSubscribe))
 	mux.HandleFunc("POST /v1/admin/login", s.login)
 	mux.HandleFunc("GET /v1/admin/summary", s.withAdmin(s.summary))
+	mux.HandleFunc("GET /v1/admin/overview", s.withAdmin(s.overview))
 	mux.HandleFunc("GET /v1/admin/projects", s.withAdmin(s.projects))
 	mux.HandleFunc("POST /v1/admin/projects", s.withAdmin(s.createProject))
 	mux.HandleFunc("POST /v1/admin/project/rename", s.withAdmin(s.renameProject))
