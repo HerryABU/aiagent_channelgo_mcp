@@ -13,6 +13,10 @@ const helpText = `可用命令：
   project <id>                     切换项目
   status                           总览指标
   projects | keys | agents         项目 / Key / Agent 列表
+  rooms                            当前项目的房间列表
+  room new <id> [名称] [主题]       新建房间（id 即 session_id）
+  room archive <id> | restore <id> 归档 / 恢复房间
+  key prompt <key_id> [明文]       生成可复制的 Agent 接入提示词
   pm new <folder> <name> [别名...]  新建项目（文件夹/名称/别名）
   pm rename <标识> <新名称>         改名，旧名保留 3 个
   pm alias <标识> <别名,别名>       修改别名
@@ -87,6 +91,19 @@ func (s *session) dispatch(line string) error {
 		return s.projectAdmin(parts)
 	case "keys":
 		return s.show("/v1/admin/keys")
+	case "rooms":
+		return s.show("/v1/admin/rooms" + s.q())
+	case "room":
+		return s.roomAdmin(parts)
+	case "key":
+		if len(parts) < 3 || parts[1] != "prompt" {
+			return fmt.Errorf("用法: key prompt <key_id> [明文]")
+		}
+		body := map[string]any{"id": parts[2]}
+		if len(parts) > 3 {
+			body["secret"] = parts[3]
+		}
+		return s.post("/v1/admin/key/prompt", body)
 	case "agents":
 		return s.show("/v1/admin/agents")
 	case "actions":
@@ -175,6 +192,35 @@ func (s *session) changeTicket(action, identifier string, extra map[string]any) 
 	ticket, _ := data["ticket"].(map[string]any)
 	id, _ := ticket["ticket_id"].(string)
 	return id, nil
+}
+
+func (s *session) roomAdmin(parts []string) error {
+	if len(parts) < 2 {
+		return fmt.Errorf("用法: room new <id> [名称] [主题] | room archive|restore <id>")
+	}
+	switch parts[1] {
+	case "new":
+		if len(parts) < 3 {
+			return fmt.Errorf("用法: room new <id> [名称] [主题]")
+		}
+		body := map[string]any{"project_id": s.project, "id": parts[2], "confirm": true}
+		if len(parts) > 3 {
+			body["name"] = parts[3]
+		}
+		if len(parts) > 4 {
+			body["topic"] = parts[4]
+		}
+		return s.post("/v1/admin/rooms", body)
+	case "archive", "restore":
+		if len(parts) < 3 {
+			return fmt.Errorf("用法: room %s <id>", parts[1])
+		}
+		return s.post("/v1/admin/room/update", map[string]any{
+			"project_id": s.project, "id": parts[2], "archived": parts[1] == "archive", "confirm": true,
+		})
+	default:
+		return fmt.Errorf("未知 room 子命令: %s", parts[1])
+	}
 }
 
 func (s *session) projectAdmin(parts []string) error {
