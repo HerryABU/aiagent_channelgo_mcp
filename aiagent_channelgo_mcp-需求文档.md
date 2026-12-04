@@ -692,7 +692,7 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 | 编号 | 需求 |
 | --- | --- |
 | FR-B1 | 必须先启动 server，server 启动后统一占用一个 HTTP(S) 端口，Web UI 与管理 API 走同一端口或同端口分组路径 |
-| FR-B2 | 启动参数支持指定监听地址与端口，如 `--addr 0.0.0.0 --port 8080`；端口冲突时明确报错并退出 |
+| FR-B2 | 监听地址与端口支持「配置文件 + 命令行」双通道：配置文件用 `addr` / `port` 字段声明，通过 `--config <file>` 显式指定，未指定时依次查找 `channelgo.json`、`configs/channelgo.json`、`configs/config.json`（均不存在则用内置默认值），亦可用环境变量 `CHANNELGO_CONFIG` 指定路径；命令行 `--addr` / `--port` 优先级最高，覆盖配置文件；端口冲突时明确报错并退出 |
 | FR-B3 | 不启动任何前端时，server 仍作为纯总线运行，Agent 可正常接入 |
 | FR-B4 | 启动后可通过浏览器访问该端口进入 Web UI |
 | FR-B5 | 启动参数 `--cli` 进入交互式命令行界面，与 Web UI 并行可用，二者共享同一后端与同一权限模型 |
