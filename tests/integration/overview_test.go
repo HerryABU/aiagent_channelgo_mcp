@@ -41,8 +41,11 @@ func TestOverviewAggregates(t *testing.T) {
 		if item["last_at"] == "" {
 			t.Fatalf("发过消息后应回显最近活动时间: %v", item)
 		}
-		if item["git"].(map[string]any)["scope"] == nil {
+		if item["git"].(map[string]any)["scope"] == nil && item["git"].(map[string]any)["available"] == true {
 			t.Fatalf("项目 git 统计应标注统计范围: %v", item["git"])
+		}
+		if item["git"].(map[string]any)["available"] != true && item["git"].(map[string]any)["error"] == nil {
+			t.Fatalf("git 不可用时应说明原因: %v", item["git"])
 		}
 	}
 	if !found {
