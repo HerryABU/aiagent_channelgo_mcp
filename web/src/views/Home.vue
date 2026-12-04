@@ -47,10 +47,14 @@
             <span class="add">+{{ p.git.added }}</span>
             <span class="del">−{{ p.git.deleted }}</span>
             <span class="muted">· {{ p.git.commits }} 次提交 · {{ p.git.files }} 个文件</span>
+            <el-tag size="small" type="info" disable-transitions>{{ sourceLabel(p.git.source) }}</el-tag>
           </template>
-          <span v-else-if="p.git && p.git.available && p.git.mapped === false" class="muted">仓库内无此目录（整仓统计见上方）</span>
-          <span v-else-if="p.git && p.git.available" class="muted">该目录暂无提交</span>
-          <span v-else class="muted">{{ gitHint(p.git) }}</span>
+          <span v-else-if="p.git && p.git.available" class="muted">
+            已探测到 {{ p.git.repo }}（{{ scopeText(p.git) }}），暂无提交
+            <el-tag size="small" type="info" disable-transitions>{{ sourceLabel(p.git.source) }}</el-tag>
+          </span>
+          <span v-else class="muted">{{ (p.git && p.git.error) || '未探测到仓库' }}</span>
+          <el-button link size="small" style="margin-left:auto" @click="openGit(p)">探测</el-button>
         </div>
 
         <div class="proj-foot">
@@ -62,6 +66,50 @@
         </div>
       </div>
     </div>
+
+    <el-dialog v-model="gitDlg" title="探测 git" width="640px">
+      <p class="hint" style="margin-top:0">
+        软件会主动向上查找 <code>.git</code>：优先用项目绑定路径，其次项目数据目录，再到配置的探测根目录里找同名工作区。
+      </p>
+      <el-input v-model="gitForm.path" placeholder="输入仓库或工作区路径，如 C:\work\acme 或 /srv/acme">
+        <template #append>
+          <el-button :loading="probing" @click="probePath">探测路径</el-button>
+        </template>
+      </el-input>
+
+      <div v-if="gitProbe && gitProbe.probe" class="probe-box">
+        <div v-if="gitProbe.probe.is_repo">
+          <div><b>已识别仓库：</b>{{ gitProbe.probe.repo_name }}</div>
+          <div class="muted">根目录：{{ gitProbe.probe.repo_root }}</div>
+          <div class="muted">分支：{{ gitProbe.probe.branch || '—' }}<span v-if="gitProbe.probe.sub"> · 相对路径：{{ gitProbe.probe.sub }}</span></div>
+          <div v-if="gitProbe.available" class="muted">
+            最近 {{ gitProbe.commits }} 次提交：<span class="add">+{{ gitProbe.added }}</span> / <span class="del">−{{ gitProbe.deleted }}</span>
+          </div>
+        </div>
+        <div v-else class="muted">未能识别：{{ gitProbe.probe.reason }}</div>
+      </div>
+
+      <div class="cand-list">
+        <div class="cand-title">当前项目的候选来源</div>
+        <el-empty v-if="!gitCandidates.length && !probing" description="没有候选：请在下方手动指定路径后绑定" :image-size="60" />
+        <div v-for="c in gitCandidates" :key="c.source + c.probe.path" class="cand">
+          <el-tag size="small" type="info" disable-transitions>{{ sourceLabel(c.source) }}</el-tag>
+          <span class="cand-path">{{ c.probe.sub || c.probe.repo_root }}</span>
+          <span class="muted">
+            {{ c.git.available ? (c.git.commits ? '+' + c.git.added + ' / −' + c.git.deleted : '暂无提交') : c.git.error }}
+          </span>
+          <el-button link size="small" @click="bindGit(c.probe.repo_root)">绑定</el-button>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button v-if="gitForm.bound" size="small" @click="unbindGit">解除绑定</el-button>
+        <el-button size="small" @click="gitDlg = false">关闭</el-button>
+        <el-button size="small" type="primary" :disabled="!gitForm.path.trim()" @click="bindGit(gitForm.path.trim())">
+          绑定到该项目
+        </el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="dialog" title="新建项目" width="520px">
       <el-form label-position="top">
@@ -86,7 +134,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
-import { api } from '../api.js';
+import { api, query } from '../api.js';
 
 const props = defineProps({ project: String, role: String, refreshKey: Number });
 const emit = defineEmits(['enter', 'manage']);
@@ -94,6 +142,19 @@ const data = ref({ totals: {}, git: {}, items: [] });
 const dialog = ref(false);
 const saving = ref(false);
 const form = ref({ folder: '', name: '', aliases: '' });
+const gitDlg = ref(false);
+const gitForm = ref({ folder: '', bound: '', path: '' });
+const gitProbe = ref(null);
+const gitCandidates = ref([]);
+const probing = ref(false);
+
+const SOURCE_LABEL = {
+  bound: '显式绑定',
+  data: '项目数据目录',
+  root: '探测根目录',
+  probe: '即时探测',
+  cwd: '当前目录仓库',
+};
 
 const items = computed(() => data.value.items || []);
 const totals = computed(() => data.value.totals || {});
@@ -102,7 +163,7 @@ const kpis = computed(() => {
   const git = data.value.git || {};
   const gitText = git.available && git.commits ? '+' + git.added + ' / −' + git.deleted : '—';
   const gitSub = git.available
-    ? (git.commits ? git.commits + ' 次提交 · ' + (git.branch || '—') : '仓库暂无提交')
+    ? (git.commits ? git.repo + ' · ' + (git.branch || '—') : '仓库暂无提交')
     : 'git 不可用';
   return [
     { label: '项目', value: totals.value.projects ?? items.value.length, sub: '个已登记' },
@@ -114,10 +175,13 @@ const kpis = computed(() => {
   ];
 });
 
-function gitHint(git) {
-  if (!git) return 'git 统计不可用';
-  if (!git.available) return '本机未检测到 git 仓库';
-  return '无对应目录';
+function sourceLabel(source) {
+  return SOURCE_LABEL[source] || '自动探测';
+}
+
+function scopeText(git) {
+  if (!git || !git.scope || git.scope === 'repository') return '整仓';
+  return git.scope;
 }
 
 function fmt(v) {
@@ -130,6 +194,70 @@ async function load() {
     data.value = await api('GET', '/v1/admin/overview');
   } catch (err) {
     if (err.code !== 'ADMIN_UNAUTHORIZED') ElMessage.error(err.message);
+  }
+}
+
+// openGit 打开探测面板：先用 folder 模式列出全部候选，让软件自己找一遍仓库。
+function openGit(p) {
+  gitForm.value = { folder: p.folder, bound: p.git_bound || '', path: p.git_bound || (p.git && p.git.path) || '' };
+  gitProbe.value = null;
+  gitCandidates.value = [];
+  gitDlg.value = true;
+  probeFolder();
+}
+
+async function probeFolder() {
+  probing.value = true;
+  try {
+    const out = await api('GET', '/v1/admin/git/probe?' + query({ folder: gitForm.value.folder }));
+    gitCandidates.value = out.candidates || [];
+    gitProbe.value = out.git ? Object.assign({ probe: null }, out.git) : null;
+  } catch (err) {
+    ElMessage.error(err.message);
+  } finally {
+    probing.value = false;
+  }
+}
+
+async function probePath() {
+  const path = gitForm.value.path.trim();
+  if (!path) {
+    ElMessage.warning('请先填写要探测的路径');
+    return;
+  }
+  probing.value = true;
+  try {
+    const out = await api('GET', '/v1/admin/git/probe?' + query({ path, folder: gitForm.value.folder }));
+    gitProbe.value = out.probe && out.probe.is_repo
+      ? Object.assign({ probe: out.probe }, out.git || {})
+      : { probe: out.probe };
+  } catch (err) {
+    ElMessage.error(err.message);
+  } finally {
+    probing.value = false;
+  }
+}
+
+async function bindGit(path) {
+  if (!path) return;
+  try {
+    await api('POST', '/v1/admin/git/bind', { folder: gitForm.value.folder, path, confirm: true });
+    ElMessage.success('已绑定，首页统计将使用该仓库');
+    gitDlg.value = false;
+    await load();
+  } catch (err) {
+    ElMessage.error(err.message);
+  }
+}
+
+async function unbindGit() {
+  try {
+    await api('POST', '/v1/admin/git/bind', { folder: gitForm.value.folder, path: '', confirm: true });
+    ElMessage.success('已解除绑定');
+    gitDlg.value = false;
+    await load();
+  } catch (err) {
+    ElMessage.error(err.message);
   }
 }
 

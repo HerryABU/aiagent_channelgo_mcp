@@ -56,9 +56,18 @@ pre { background: #f1f5f9; padding: 8px; border-radius: 6px; white-space: pre-wr
 .proj-stats div { text-align: center; }
 .proj-stats b { display: block; font-size: 18px; color: #16324f; }
 .proj-stats span { font-size: 11px; color: #66788a; }
-.git-line { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #334155; }
+.git-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #334155; }
 .git-label { color: #94a3b8; margin-right: 4px; }
 .git-line .add { color: #15803d; }
 .git-line .del { color: #b91c1c; }
 .proj-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .muted { color: #94a3b8; font-size: 12px; }
+
+.probe-box { margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; line-height: 1.9; }
+.probe-box .add { color: #15803d; }
+.probe-box .del { color: #b91c1c; }
+.cand-list { margin-top: 14px; }
+.cand-title { font-size: 12px; color: #66788a; margin-bottom: 6px; }
+.cand { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 12px; }
+.cand:hover { background: #f1f5f9; }
+.cand-path { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; flex: 1; word-break: break-all; }
