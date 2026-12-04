@@ -30,16 +30,12 @@ func main() {
 	version := flag.Bool("version", false, "输出版本")
 	flag.Parse()
 
-	cfg, err := config.Load(*configPath)
+	cfg, cfgPath, err := config.LoadResolved(*configPath)
 	if err != nil {
 		fatal(err)
 	}
-	if *addr != "" {
-		cfg.Addr = *addr
-	}
-	if *port != 0 {
-		cfg.Port = *port
-	}
+	// 命令行优先级最高：显式 --addr/--port 覆盖配置文件与默认值。
+	cfg.Override(*addr, *port)
 	if err := cfg.Validate(); err != nil {
 		fatal(err)
 	}
@@ -64,10 +60,16 @@ func main() {
 	}
 
 	fmt.Println("channelgo", cfg.Version, "已启动")
+	if cfgPath != "" {
+		fmt.Println("配置文件:", cfgPath)
+	} else {
+		fmt.Println("配置文件: 无（使用内置默认值，可用 --config 指定）")
+	}
 	fmt.Println("访问地址:", base)
 	fmt.Println("日志窗口:", base+"/logs")
 	fmt.Println("端口:", cfg.Port, "| 管理 API: /v1/admin | Web UI: /")
 	srv.Log("info", "server", "channelgo "+cfg.Version+" 已启动，端口 "+strconv.Itoa(cfg.Port))
+	srv.Log("info", "server", "监听 "+bind+"，配置来源 "+cfgSource(cfgPath))
 	srv.Log("info", "server", "统一日志窗口已就绪: "+base+"/logs")
 	projects := map[string]bool{}
 	for _, p := range srv.ProjectList() {
@@ -106,6 +108,14 @@ func baseURL(cfg config.Config) string {
 		return "http://127.0.0.1:" + strconv.Itoa(cfg.Port)
 	}
 	return "http://" + net.JoinHostPort(cfg.Addr, strconv.Itoa(cfg.Port))
+}
+
+// cfgSource 把配置来源翻译成日志里的可读描述。
+func cfgSource(path string) string {
+	if path == "" {
+		return "内置默认值"
+	}
+	return path
 }
 
 func withoutUI(next http.Handler) http.Handler {
