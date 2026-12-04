@@ -12,5 +12,8 @@
   "max_commit_files": 12,
   "violation_freeze_at": 10,
   "bridge_git": false,
-  "admin_token": "channelgo-admin"
+  "admin_token": "channelgo-admin",
+  "git_limit": 200,
+  "git_roots": ["..", "C:/work"],
+  "git_projects": { "acme-web": "C:/work/acme-web" }
 }

@@ -10,20 +10,23 @@ import (
 
 // Config 是 channelgo 的部署级配置；所有阈值集中在此处，便于纪律校验复用。
 type Config struct {
-	Addr              string `json:"addr"`
-	Port              int    `json:"port"`
-	DataDir           string `json:"data_dir"`
-	HintsDir          string `json:"hints_dir"`
-	PubcodexDir       string `json:"pubcodex_dir"`
-	Version           string `json:"version"`
-	MaxPullLimit      int    `json:"max_pull_limit"`
-	QueueSize         int    `json:"queue_size"`
-	MaxFileLines      int    `json:"max_file_lines"`
-	MaxDirFiles       int    `json:"max_dir_files"`
-	MaxCommitFiles    int    `json:"max_commit_files"`
-	ViolationFreezeAt int    `json:"violation_freeze_at"`
-	BridgeGit         bool   `json:"bridge_git"`
-	AdminToken        string `json:"admin_token"`
+	Addr              string            `json:"addr"`
+	Port              int               `json:"port"`
+	DataDir           string            `json:"data_dir"`
+	HintsDir          string            `json:"hints_dir"`
+	PubcodexDir       string            `json:"pubcodex_dir"`
+	Version           string            `json:"version"`
+	MaxPullLimit      int               `json:"max_pull_limit"`
+	QueueSize         int               `json:"queue_size"`
+	MaxFileLines      int               `json:"max_file_lines"`
+	MaxDirFiles       int               `json:"max_dir_files"`
+	MaxCommitFiles    int               `json:"max_commit_files"`
+	ViolationFreezeAt int               `json:"violation_freeze_at"`
+	BridgeGit         bool              `json:"bridge_git"`
+	AdminToken        string            `json:"admin_token"`
+	GitRoots          []string          `json:"git_roots"`
+	GitProjects       map[string]string `json:"git_projects"`
+	GitLimit          int               `json:"git_limit"`
 }
 
 // Default 返回可直接运行的默认配置。
@@ -34,6 +37,9 @@ func Default() Config {
 		MaxPullLimit: 200, QueueSize: 256, MaxFileLines: 500,
 		MaxDirFiles: 10, MaxCommitFiles: 12, ViolationFreezeAt: 10,
 		AdminToken: "channelgo-admin",
+		// GitLimit 是首页 git 统计回溯的提交数；GitRoots 是主动探测工作区的根目录；
+		// GitProjects 把项目文件夹映射到具体仓库路径，优先级高于自动探测。
+		GitLimit: 200, GitRoots: []string{}, GitProjects: map[string]string{},
 	}
 }
 
@@ -105,6 +111,9 @@ func (c Config) Validate() error {
 	}
 	if c.MaxFileLines < 1 || c.MaxDirFiles < 1 {
 		return fmt.Errorf("纪律阈值不能为零")
+	}
+	if c.GitLimit < 0 {
+		return fmt.Errorf("git_limit 不能为负: %d", c.GitLimit)
 	}
 	return nil
 }
