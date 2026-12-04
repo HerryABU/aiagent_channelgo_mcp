@@ -83,6 +83,11 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 		s.reject(w, r, trace, sw, err)
 		return
 	}
+	if err := s.allowRoom(rec, req.Message.SessionID); err != nil {
+		s.reject(w, r, trace, sw, err)
+		return
+	}
+	s.rooms.Ensure(pid, req.Message.SessionID)
 	s.hints.RecordDisabled(sw)
 	env := &message.Envelope{
 		ProjectID: pid, Domain: rec.Domain, Kind: "message", PrincipalType: "agent",
@@ -120,7 +125,7 @@ type pullRequest struct {
 }
 
 func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
-	_, pid, triple, sw, trace := agentCtx(r)
+	rec, pid, triple, sw, trace := agentCtx(r)
 	var req pullRequest
 	if err := json.Unmarshal(bodyBytes(r), &req); err != nil {
 		s.reject(w, r, trace, sw, &message.Error{Code: "MESSAGE_INVALID", Message: "请求体不是合法 JSON"})
@@ -132,6 +137,10 @@ func (s *Server) pull(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Limit > s.cfg.MaxPullLimit {
 		s.reject(w, r, trace, sw, &message.Error{Code: "REPLAY_WINDOW_TOO_LARGE", Message: "limit 超过服务端上限"})
+		return
+	}
+	if err := s.allowRoom(rec, req.Filter.SessionID); err != nil {
+		s.reject(w, r, trace, sw, err)
 		return
 	}
 	s.hints.RecordDisabled(sw)
@@ -226,4 +235,57 @@ func (s *Server) agentSubscribe(w http.ResponseWriter, r *http.Request) {
 	}
 	s.bus.SubscribeTopic(rec.AgentName, req.Topic)
 	ok(w, trace, map[string]any{"agent": rec.AgentName, "topic": req.Topic})
+}
+func (s *Server) humanSay(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	if !requireRole(w, r, "admin", "ops") || !requireConfirmWrite(w, r) {
+		return
+	}
+	operator, _ := r.Context().Value(ctxKeyOperator).(string)
+	var req struct {
+		ProjectID string `json:"project_id"`
+		SessionID string `json:"session_id"`
+		Text      string `json:"text"`
+		Target    string `json:"target"`
+	}
+	_ = json.Unmarshal(bodyBytes(r), &req)
+	if req.ProjectID == "" {
+		req.ProjectID = "default"
+	}
+	if req.SessionID == "" || req.Text == "" {
+		bad(w, trace, http.StatusBadRequest, "HUMAN_MESSAGE_INVALID", "session_id 与 text 必填", nil)
+		return
+	}
+	s.rooms.Ensure(req.ProjectID, req.SessionID)
+	seq := nextSeq(s.store, req.ProjectID, req.SessionID)
+	delivery := message.Delivery{Mode: "broadcast", Scope: "domain"}
+	if req.Target != "" {
+		delivery = message.Delivery{Mode: "direct", Scope: "agents", Target: message.Target{Agents: []string{req.Target}}}
+	}
+	env := &message.Envelope{
+		ProjectID: req.ProjectID, Domain: "default", Kind: "message", PrincipalType: "human",
+		Sender:   identity.Triple{VendorID: "human", AgentName: operator, KeyID: "HUMAN-" + operator},
+		Delivery: delivery, Type: "human", SessionID: req.SessionID, Seq: seq,
+		TS: time.Now().UTC().Format(time.RFC3339), Visibility: "domain",
+		Payload: map[string]any{"text": req.Text},
+	}
+	saved, err := s.bus.Deliver(env, "human-"+trace)
+	if err != nil {
+		bad(w, trace, http.StatusInternalServerError, "DELIVERY_FAILED", err.Error(), nil)
+		return
+	}
+	_ = s.audit.Write(audit.Record{ProjectID: req.ProjectID, Action: "human.say", Actor: env.Sender,
+		TraceID: trace, SourceIP: remoteIP(r), Detail: map[string]any{"message_id": saved.MessageID, "session_id": req.SessionID}})
+	ok(w, trace, saved)
+}
+
+func nextSeq(store *message.Store, projectID, sessionID string) int64 {
+	items, _ := store.Query(projectID, message.Filter{SessionID: sessionID, Limit: 200, Order: "desc"})
+	var max int64
+	for _, env := range items {
+		if env.Seq > max {
+			max = env.Seq
+		}
+	}
+	return max + 1
 }

@@ -25,6 +25,13 @@
     "CHANGE_TICKET_USED": "变更票据已使用，禁止重复设置相同配置。",
     "CHANGE_TICKET_MISMATCH": "本次变更内容与前置检查不一致，请重新执行前置检查。",
     "PROJECT_NO_CHANGE": "配置未发生变化，禁止重复设置。",
-    "MAJOR_CHANGE_CONFIRM_REQUIRED": "文件夹变更属重大变更，需填写原因并输入「重大变更」后单独确认。"
+    "MAJOR_CHANGE_CONFIRM_REQUIRED": "文件夹变更属重大变更，需填写原因并输入「重大变更」后单独确认。",
+    "ROOM_REQUIRED": "该 key 已绑定房间，请求必须显式给出 session_id；请使用提示词里列出的房间 ID。",
+    "ROOM_FORBIDDEN": "该 session_id 不在 key 的授权房间内；请改用提示词列出的房间，或请管理员扩展房间授权。",
+    "ROOM_ID_INVALID": "房间 ID 只能含字母、数字、点、下划线与连字符，长度 1-64。",
+    "ROOM_CONFLICT": "房间 ID 在项目内已存在，请在房间页直接进入该房间。",
+    "KEY_SECRET_INVALID": "自定义 key 需 16-128 字符且不含空白；留空则由总线随机生成。",
+    "KEY_CONFLICT": "该 key 明文已被占用，请更换自定义明文或留空自动生成。",
+    "KEY_NO_CHANGE": "key 设置未发生变化，禁止重复提交相同配置。"
   }
 }

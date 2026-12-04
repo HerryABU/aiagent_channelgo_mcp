@@ -214,6 +214,10 @@ func (s *Server) changeProjectFolder(w http.ResponseWriter, r *http.Request) {
 		bad(w, trace, http.StatusInternalServerError, "PROJECT_MIGRATION_FAILED", err.Error(), nil)
 		return
 	}
+	if err := s.rooms.MoveProject(oldFolder, p.Folder); err != nil {
+		bad(w, trace, http.StatusInternalServerError, "PROJECT_MIGRATION_FAILED", err.Error(), nil)
+		return
+	}
 	if err := s.keys.ReplaceProject(oldFolder, p.Folder); err != nil {
 		bad(w, trace, http.StatusInternalServerError, "PROJECT_MIGRATION_FAILED", err.Error(), nil)
 		return

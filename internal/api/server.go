@@ -9,6 +9,7 @@ import (
 	"aiagent_channelgo_mcp/internal/memory"
 	"aiagent_channelgo_mcp/internal/message"
 	"aiagent_channelgo_mcp/internal/project"
+	"aiagent_channelgo_mcp/internal/room"
 	"embed"
 	"net/http"
 	"path/filepath"
@@ -29,6 +30,7 @@ type Server struct {
 	hints         *hints.Store
 	store         *message.Store
 	bus           *message.Bus
+	rooms         *room.Store
 	mem           *memory.Store
 	audit         *audit.Store
 	logs          *audit.LogBuffer
@@ -60,6 +62,10 @@ func New(cfg config.Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	rooms, err := room.NewStore(cfg.Abs("rooms.json"))
+	if err != nil {
+		return nil, err
+	}
 	mem, err := memory.NewStore(cfg.PubcodexDir)
 	if err != nil {
 		return nil, err
@@ -70,7 +76,7 @@ func New(cfg config.Config) (*Server, error) {
 	}
 	return &Server{
 		cfg: cfg, keys: keys, projectReg: projects, changeTickets: project.NewTicketStore(), hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
-		mem: mem, audit: aud, logs: audit.NewLogBuffer(), buckets: map[string]*bucket{},
+		rooms: rooms, mem: mem, audit: aud, logs: audit.NewLogBuffer(), buckets: map[string]*bucket{},
 		roles: map[string]string{
 			cfg.AdminToken: "admin", "channelgo-ops": "ops", "channelgo-readonly": "readonly",
 		},
@@ -107,6 +113,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/admin/keys", s.withAdmin(s.issueKey))
 	mux.HandleFunc("POST /v1/admin/key/status", s.withAdmin(s.changeKeyStatus))
 	mux.HandleFunc("POST /v1/admin/key/rotate", s.withAdmin(s.rotateKey))
+	mux.HandleFunc("POST /v1/admin/key/update", s.withAdmin(s.updateKey))
+	mux.HandleFunc("POST /v1/admin/key/prompt", s.withAdmin(s.keyPrompt))
+	mux.HandleFunc("GET /v1/admin/rooms", s.withAdmin(s.roomsList))
+	mux.HandleFunc("POST /v1/admin/rooms", s.withAdmin(s.createRoom))
+	mux.HandleFunc("POST /v1/admin/room/update", s.withAdmin(s.updateRoom))
+	mux.HandleFunc("GET /v1/admin/room", s.withAdmin(s.roomDetail))
 	mux.HandleFunc("GET /v1/admin/agents", s.withAdmin(s.listAgents))
 	mux.HandleFunc("GET /v1/admin/violations", s.withAdmin(s.violations))
 	mux.HandleFunc("GET /v1/admin/memory", s.withAdmin(s.listMemory))
