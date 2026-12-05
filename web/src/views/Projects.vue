@@ -2,9 +2,13 @@
   <div>
     <div style="margin-bottom:12px">
       <el-button type="primary" size="small" :disabled="role !== 'admin'" @click="open('create')">新建项目</el-button>
-      <span class="hint">文件夹是存储身份，修改属重大变更；旧标识最多保留 {{ maxOld }} 个。所有变更必须先做前置检查，且一次性生效。</span>
+      <span class="hint">
+        <template v-if="project">当前显示「{{ project }}」的配置；全部项目请回「项目管理」列表查看。</template>
+        <template v-else>文件夹是存储身份，修改属重大变更；旧标识最多保留 {{ maxOld }} 个。</template>
+        所有变更必须先做前置检查，且一次性生效。
+      </span>
     </div>
-    <el-table :data="items" size="small" border max-height="540">
+    <el-table :data="shown" size="small" border max-height="540">
       <el-table-column prop="folder" label="文件夹" width="150" />
       <el-table-column prop="name" label="项目名称" width="150" />
       <el-table-column label="别名"><template #default="{ row }">{{ (row.aliases || []).join(', ') || '—' }}</template></el-table-column>
@@ -50,8 +54,11 @@ import { computed, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { api } from '../api.js';
 const props = defineProps({ project: String, role: String, refreshKey: Number });
+const emit = defineEmits(['enter', 'manage']);
 const items = ref([]);
 const maxOld = ref(3);
+// shown 在项目内视图里聚焦当前项目；项目管理列表页则展示全部。
+const shown = computed(() => (props.project ? items.value.filter((p) => p.folder === props.project) : items.value));
 const dialog = ref(false);
 const mode = ref('create');
 const current = ref('');
@@ -111,6 +118,11 @@ async function remove(row) {
   const ticketId = await prepare('delete', { identifier: row.folder });
   await api('POST', '/v1/admin/project/delete', { identifier: row.folder, ticket_id: ticketId, confirm: true });
   ElMessage.success('已删除');
+  // 删掉当前项目后回到项目列表，避免停留在已不存在的项目上。
+  if (props.project === row.folder) {
+    emit('enter', '');
+    return;
+  }
   load();
 }
 watch(() => props.refreshKey, load, { immediate: true });

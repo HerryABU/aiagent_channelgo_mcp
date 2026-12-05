@@ -2,9 +2,10 @@
   <div class="home">
     <div class="home-head" :class="{ compact: !!project }">
       <div v-if="!project">
-        <h2 class="home-title">项目工作台</h2>
+        <h2 class="home-title">项目管理</h2>
         <p class="hint" style="margin:4px 0 0">
-          创建、进入与管理项目；统计覆盖房间、会话、消息、接入 Key 与仓库 git 增删。
+          创建、进入与管理项目。进入项目后默认落在房间，左侧还有项目配置、日志、接入等配置项；
+          提示词与 Agent 厂商在顶部「提示词管理」「智能体厂商管理」里维护。
         </p>
       </div>
       <div style="display:flex; gap:8px">
@@ -63,8 +64,8 @@
         <div class="proj-foot">
           <span class="muted">最近活动：{{ p.last_at ? fmt(p.last_at) : '—' }}</span>
           <div style="display:flex; gap:6px">
-            <el-button size="small" @click="$emit('manage', p.folder)">管理</el-button>
-            <el-button size="small" type="primary" @click="$emit('enter', p.folder)">进入</el-button>
+            <el-button size="small" @click="$emit('manage', p.folder)">项目配置</el-button>
+            <el-button size="small" type="primary" @click="$emit('enter', p.folder)">进入项目</el-button>
           </div>
         </div>
       </div>

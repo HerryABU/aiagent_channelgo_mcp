@@ -101,3 +101,55 @@ pre { background: #f1f5f9; padding: 8px; border-radius: 6px; white-space: pre-wr
 .gc-dline.del { background: #fdeaea; color: #7f1d1d; }
 .gc-dline.ctx { color: #334155; }
 .gc-sign { width: 12px; flex: none; color: #94a3b8; }
+
+/* 顶层分区导航：项目管理 / 提示词管理 / 智能体厂商管理 */
+.sections { display: flex; gap: 10px; padding: 14px 20px 0; max-width: 1500px; margin: auto; flex-wrap: wrap; }
+.sect { border: 1px solid #dfe5ec; background: #fff; border-radius: 10px; padding: 10px 16px; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 2px; min-width: 200px; transition: border-color .15s, box-shadow .15s; }
+.sect:hover { border-color: #2563eb; }
+.sect.active { border-color: #2563eb; box-shadow: 0 4px 14px rgba(37, 99, 235, .12); background: #eef4ff; }
+.sect-name { font-weight: 700; font-size: 14px; color: #16324f; }
+.sect-sub { font-size: 11px; color: #66788a; }
+.crumb-cur { font-size: 12px; color: #16324f; font-weight: 600; background: #eef4ff; border-radius: 6px; padding: 3px 8px; }
+.proj-bar { display: flex; align-items: center; gap: 10px; padding: 10px 20px 0; max-width: 1500px; margin: auto; flex-wrap: wrap; }
+.proj-bar-name { font-weight: 600; font-size: 13px; color: #16324f; }
+.layout.single { grid-template-columns: 1fr; }
+.panel.wide { min-height: 620px; }
+.page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.page-title { margin: 0; font-size: 17px; color: #16324f; }
+
+/* 厂商目录 */
+.vendor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.vendor-card { border: 1px solid #dfe5ec; border-radius: 10px; padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+.vendor-card.off { opacity: .72; background: #fbfcfe; }
+.vendor-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.vendor-name { font-weight: 700; font-size: 15px; color: #16324f; display: flex; align-items: center; gap: 6px; }
+.vendor-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: #66788a; margin-top: 3px; }
+.vendor-meta { font-size: 12px; word-break: break-all; }
+.vendor-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #f8fafc; border-radius: 8px; padding: 8px; }
+.vendor-stats div { text-align: center; }
+.vendor-stats b { display: block; font-size: 15px; color: #16324f; }
+.vendor-stats span { font-size: 11px; color: #66788a; }
+.vendor-agents { font-size: 12px; line-height: 1.7; }
+.vendor-notes { font-size: 12px; color: #475569; background: #f8fafc; border-radius: 6px; padding: 6px 8px; }
+.vendor-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; }
+
+/* 提示词模板编辑 */
+.prompt-layout { display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: start; }
+.prompt-list { display: flex; flex-direction: column; gap: 4px; border-right: 1px solid #e2e8f0; padding-right: 10px; }
+.prompt-list-title { font-size: 12px; color: #66788a; margin-bottom: 4px; }
+.prompt-item { border: 1px solid transparent; background: #fff; border-radius: 8px; padding: 8px 10px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.prompt-item:hover { background: #f8fafc; }
+.prompt-item.active { background: #eef4ff; border-color: #bfdbfe; }
+.prompt-item-name { font-weight: 600; font-size: 13px; color: #16324f; }
+.prompt-item-sub { font-size: 11px; color: #66788a; }
+.prompt-editor { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.prompt-editor-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.var-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.var-chip { cursor: pointer; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.var-chip:hover { background: #dbeafe; }
+.prompt-body textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; line-height: 1.7; }
+.prompt-preview { max-height: 60vh; overflow: auto; background: #f8fafc; border-color: #e2e8f0; font-size: 12.5px; line-height: 1.7; }
+.var-table { margin-top: 14px; border-top: 1px dashed #e2e8f0; padding-top: 10px; }
+.var-row { display: flex; gap: 10px; font-size: 12px; padding: 2px 0; }
+.var-row code { color: #2563eb; min-width: 120px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.var-row span { word-break: break-all; color: #334155; }

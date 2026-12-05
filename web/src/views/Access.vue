@@ -50,7 +50,14 @@
         <el-row :gutter="12">
           <el-col :span="12"><el-form-item label="名称"><el-input v-model="form.name" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="域"><el-input v-model="form.domain" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="厂商 ID"><el-input v-model="form.vendor_id" /></el-form-item></el-col>
+          <el-col :span="12">
+            <el-form-item label="厂商（取自智能体厂商管理）">
+              <el-select v-model="form.vendor_id" filterable allow-create default-first-option
+                style="width:100%" placeholder="选择厂商，或直接输入 vendor_id">
+                <el-option v-for="v in vendors" :key="v.id" :label="v.name + ' (' + v.id + ')'" :value="v.id" />
+              </el-select>
+            </el-form-item>
+          </el-col>
           <el-col :span="12"><el-form-item label="Agent 名"><el-input v-model="form.agent_name" /></el-form-item></el-col>
         </el-row>
         <el-form-item label="可访问项目（文件夹）">
@@ -103,6 +110,7 @@ const props = defineProps({ project: String, role: String, refreshKey: Number })
 const section = ref('keys');
 const keys = ref([]);
 const agents = ref([]);
+const vendors = ref([]);
 const projectOptions = ref([]);
 const roomOptions = ref([]);
 const dialog = ref(false);
@@ -129,6 +137,7 @@ async function load() {
   keys.value = (await api('GET', '/v1/admin/keys')).items || [];
   agents.value = (await api('GET', '/v1/admin/agents')).items || [];
   projectOptions.value = (await api('GET', '/v1/admin/projects')).items || [];
+  vendors.value = (await api('GET', '/v1/admin/vendors')).items || [];
   if (props.project) {
     roomOptions.value = (await api('GET', '/v1/admin/rooms?' + query({ project_id: props.project }))).items || [];
   }
