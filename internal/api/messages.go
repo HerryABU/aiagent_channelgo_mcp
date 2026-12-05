@@ -60,6 +60,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		"message_types": []string{"task_request", "task_reply", "status", "task_done", "task_failed"},
 		"delivery":      map[string]any{"modes": []string{"broadcast", "direct"}, "scopes": []string{"domain", "topic", "agents"}},
 		"visibility":    map[string]any{"default": "domain", "private": "仅自己与目标可见"},
+		"changes":       map[string]any{"list": "/v1/git/changes", "detail": "/v1/git/commit?hash=<hash>&all=1"},
 	}
 	data = s.withHints(r, data, sw, hintMode(r), "handshake", "session", "project")
 	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "handshake", Actor: triple, TraceID: trace, SourceIP: remoteIP(r)})

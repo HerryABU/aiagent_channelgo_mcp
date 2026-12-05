@@ -3,9 +3,11 @@ package api
 import (
 	"aiagent_channelgo_mcp/internal/config"
 	"aiagent_channelgo_mcp/internal/gitstat"
+	"aiagent_channelgo_mcp/internal/message"
 	"aiagent_channelgo_mcp/internal/project"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -106,4 +108,147 @@ func (s *Server) gitBind(w http.ResponseWriter, r *http.Request) {
 	}
 	s.adminAudit(r, "git.bind", map[string]any{"folder": folder, "path": binding.Path})
 	ok(w, trace, map[string]any{"binding": binding})
+}
+
+// queryInt 解析整数查询参数；非法或越界时回落到默认值，避免被构造参数压垮。
+func queryInt(r *http.Request, key string, def, max int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get(key)))
+	if err != nil || n < 0 {
+		return def
+	}
+	if max > 0 && n > max {
+		return max
+	}
+	return n
+}
+
+// locate 复用概览的探测链，找出该项目该统计哪个仓库、哪个子目录。
+func (s *Server) locate(folder string) (gitstat.Probe, gitstat.Stat, bool) {
+	target := gitstat.Target{
+		Folder: folder, Dir: s.cfg.Abs(folder), Repo: s.gitb.Get(folder),
+		Roots: s.cfg.GitRoots, Limit: gitLimit(s.cfg),
+	}
+	for _, p := range s.projectReg.List() {
+		if p.Folder == folder {
+			target = s.gitTarget(p)
+			break
+		}
+	}
+	return gitstat.Locate(target)
+}
+
+// historyOf 读取项目仓库的提交明细；sub 为空时沿用探测到的相对路径。
+func (s *Server) historyOf(folder, sub string, limit, skip int) gitstat.History {
+	probe, stat, ok := s.locate(folder)
+	if !ok {
+		return gitstat.History{Error: stat.Error, Notes: stat.Notes, Limit: limit, Skip: skip}
+	}
+	if strings.TrimSpace(sub) == "" {
+		sub = probe.Sub
+	}
+	h := gitstat.Commits(probe.RepoRoot, sub, limit, skip)
+	h.Source, h.Path, h.RepoPath = stat.Source, stat.Path, probe.RepoRoot
+	if h.Branch == "" {
+		h.Branch = stat.Branch
+	}
+	return h
+}
+
+// patchOf 读取一次提交的逐文件差异；失败时返回可读原因而不是空结果。
+func (s *Server) patchOf(folder, hash, path string, lines, files int) ([]gitstat.FileDiff, string) {
+	probe, _, ok := s.locate(folder)
+	if !ok {
+		return nil, "未探测到该项目对应的 git 仓库"
+	}
+	diffs, err := gitstat.CommitPatch(probe.RepoRoot, hash, path, lines, files)
+	if err != nil {
+		return nil, err.Error()
+	}
+	return diffs, ""
+}
+
+// gitCommits 返回提交明细：每条提交带改动文件与行级增删，供「每次修改改了什么」页面展示。
+func (s *Server) gitCommits(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	folder := strings.TrimSpace(r.URL.Query().Get("folder"))
+	if folder == "" {
+		bad(w, trace, http.StatusBadRequest, "GIT_FOLDER_REQUIRED", "需要 folder 参数", nil)
+		return
+	}
+	sub := strings.TrimSpace(r.URL.Query().Get("path"))
+	h := s.historyOf(folder, sub, queryInt(r, "limit", 30, 100), queryInt(r, "skip", 0, 100000))
+	ok(w, trace, map[string]any{"folder": folder, "git_bound": s.gitb.Get(folder), "history": h})
+}
+
+// gitCommit 返回单次提交的文件清单，必要时内联逐文件差异内容。
+func (s *Server) gitCommit(w http.ResponseWriter, r *http.Request) {
+	trace, _ := r.Context().Value(ctxKeyTrace).(string)
+	folder := strings.TrimSpace(r.URL.Query().Get("folder"))
+	hash := strings.TrimSpace(r.URL.Query().Get("hash"))
+	if folder == "" || hash == "" {
+		bad(w, trace, http.StatusBadRequest, "GIT_COMMIT_REQUIRED", "需要 folder 与 hash 参数", nil)
+		return
+	}
+	probe, _, found := s.locate(folder)
+	if !found {
+		bad(w, trace, http.StatusNotFound, "GIT_REPO_UNAVAILABLE", "未探测到该项目对应的 git 仓库", nil)
+		return
+	}
+	commit, err := gitstat.CommitFiles(probe.RepoRoot, hash)
+	if err != nil {
+		bad(w, trace, http.StatusBadRequest, "GIT_COMMIT_UNAVAILABLE", err.Error(), nil)
+		return
+	}
+	path := strings.TrimSpace(r.URL.Query().Get("path"))
+	diffs := []gitstat.FileDiff{}
+	if path != "" || r.URL.Query().Get("all") == "1" {
+		var reason string
+		diffs, reason = s.patchOf(folder, hash, path, queryInt(r, "lines", 600, 4000), queryInt(r, "files", 6, 20))
+		if reason != "" {
+			bad(w, trace, http.StatusBadRequest, "GIT_DIFF_FAILED", reason, nil)
+			return
+		}
+	}
+	ok(w, trace, map[string]any{"folder": folder, "repo": probe.RepoRoot, "hash": commit.Hash, "commit": commit, "diffs": diffs})
+}
+
+// agentGitChanges 让 Agent 用 key 直接读取所属项目的提交明细，无需管理端口令。
+func (s *Server) agentGitChanges(w http.ResponseWriter, r *http.Request) {
+	_, pid, _, sw, trace := agentCtx(r)
+	sub := strings.TrimSpace(r.URL.Query().Get("path"))
+	h := s.historyOf(pid, sub, queryInt(r, "limit", 20, 100), queryInt(r, "skip", 0, 100000))
+	data := s.withHints(r, map[string]any{"project_id": pid, "history": h}, sw, hintMode(r))
+	ok(w, trace, data)
+}
+
+// agentGitCommit 让 Agent 读取单次提交的改动内容，path 为空时按 all=1 返回多文件差异。
+func (s *Server) agentGitCommit(w http.ResponseWriter, r *http.Request) {
+	_, pid, _, sw, trace := agentCtx(r)
+	hash := strings.TrimSpace(r.URL.Query().Get("hash"))
+	if hash == "" {
+		s.reject(w, r, trace, sw, &message.Error{Code: "GIT_COMMIT_REQUIRED", Message: "需要 hash 参数"})
+		return
+	}
+	probe, _, found := s.locate(pid)
+	if !found {
+		s.reject(w, r, trace, sw, &message.Error{Code: "GIT_REPO_UNAVAILABLE", Message: "未探测到该项目对应的 git 仓库"})
+		return
+	}
+	commit, err := gitstat.CommitFiles(probe.RepoRoot, hash)
+	if err != nil {
+		s.reject(w, r, trace, sw, &message.Error{Code: "GIT_COMMIT_UNAVAILABLE", Message: err.Error()})
+		return
+	}
+	path := strings.TrimSpace(r.URL.Query().Get("path"))
+	diffs := []gitstat.FileDiff{}
+	if path != "" || r.URL.Query().Get("all") == "1" {
+		var reason string
+		diffs, reason = s.patchOf(pid, hash, path, queryInt(r, "lines", 600, 4000), queryInt(r, "files", 6, 20))
+		if reason != "" {
+			s.reject(w, r, trace, sw, &message.Error{Code: "GIT_DIFF_FAILED", Message: reason})
+			return
+		}
+	}
+	data := s.withHints(r, map[string]any{"project_id": pid, "repo": probe.RepoRoot, "commit": commit, "diffs": diffs}, sw, hintMode(r))
+	ok(w, trace, data)
 }
