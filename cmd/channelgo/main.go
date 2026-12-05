@@ -5,6 +5,7 @@ import (
 	"aiagent_channelgo_mcp/internal/api"
 	"aiagent_channelgo_mcp/internal/cli"
 	"aiagent_channelgo_mcp/internal/config"
+	"aiagent_channelgo_mcp/internal/tui"
 	"flag"
 	"fmt"
 	"net"
@@ -53,7 +54,13 @@ func main() {
 	ln, err := net.Listen("tcp", bind)
 	if err != nil {
 		fmt.Println("服务已在运行，附加到同一日志窗口:", base+"/logs")
-		if err := cli.Attach(base, cfg.AdminToken, *tuiMode || *cliMode, os.Stdin, os.Stdout); err != nil {
+		if *tuiMode || *cliMode {
+			if err := tui.Run(base, cfg.AdminToken); err != nil {
+				fmt.Fprintln(os.Stderr, "TUI 结束:", err)
+			}
+			return
+		}
+		if err := cli.Attach(base, cfg.AdminToken, os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "附加失败:", err)
 		}
 		return
@@ -92,7 +99,7 @@ func main() {
 	}()
 
 	if *tuiMode || *cliMode {
-		if err := cli.TUI(base, cfg.AdminToken, os.Stdin, os.Stdout); err != nil {
+		if err := tui.Run(base, cfg.AdminToken); err != nil {
 			fmt.Fprintln(os.Stderr, "TUI 结束:", err)
 		}
 		return

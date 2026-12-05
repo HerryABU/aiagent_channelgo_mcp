@@ -99,11 +99,9 @@ func renderTUI(s *session) {
 	}
 }
 
-// Attach 在端口已占用时绑定到现有实例：显示同一日志窗口或附加 TUI。
-func Attach(base, token string, tui bool, in io.Reader, out io.Writer) error {
-	if tui {
-		return TUI(base, token, in, out)
-	}
+// Attach 在端口已占用时绑定到现有实例：持续显示同一日志窗口。
+// 全屏 TUI 由 tui 包负责，非 TTY 的行式回退由 TUI 提供。
+func Attach(base, token string, in io.Reader, out io.Writer) error {
 	fmt.Fprintln(out, "channelgo 已在运行，附加到日志窗口:", base+"/logs")
 	c := New(base)
 	c.Token = token
