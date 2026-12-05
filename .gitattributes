@@ -1,0 +1,24 @@
+# 行尾统一由仓库决定，避免 Windows 的 core.autocrlf 把脚本写成 CRLF。
+* text=auto
+
+# shell 脚本必须是 LF：CRLF 会让 CI 上的 bash 解析失败。
+*.sh text eol=lf
+*.bash text eol=lf
+
+# Go/Vue/YAML/JSON 一律 LF，与 gofmt、vite 输出保持一致。
+*.go text eol=lf
+*.vue text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+# 二进制产物不做行尾转换。
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
+*.bundle binary

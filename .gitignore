@@ -5,6 +5,8 @@ data/
 *.exe
 *.test
 *.out
+*.log
+.run.log
 /channelgo
 /channelctl
 /dist/
