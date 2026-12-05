@@ -47,7 +47,8 @@ func testServer(t *testing.T) *api.Server {
 	tmp := t.TempDir()
 	cfg := config.Default()
 	cfg.DataDir = filepath.Join(tmp, "data")
-	cfg.HintsDir = copyDir(t, filepath.Join("..", "..", "hints"), filepath.Join(tmp, "hints"))
+	// 提示词已随二进制嵌入，外部目录只用于覆盖；指向空目录验证回退路径。
+	cfg.HintsDir = filepath.Join(tmp, "hints")
 	cfg.PubcodexDir = copyDir(t, filepath.Join("..", "..", ".pubcodex"), filepath.Join(tmp, "pubcodex"))
 	s, err := api.New(cfg)
 	if err != nil {

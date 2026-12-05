@@ -18,18 +18,32 @@ import (
 )
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "discipline" {
-		os.Exit(cli.RunDiscipline(os.Args[2:]))
+	args := os.Args[1:]
+	if wantsHelp(args) {
+		showHelp()
+		return
+	}
+	mode, rest := modeFromArgs(args)
+	if mode == modeDiscipline {
+		os.Exit(cli.RunDiscipline(rest))
 	}
 
-	addr := flag.String("addr", "", "监听地址")
-	port := flag.Int("port", 0, "监听端口")
-	configPath := flag.String("config", "", "配置文件路径")
-	tuiMode := flag.Bool("tui", false, "启动后进入 TUI（Web UI 保持运行）")
-	cliMode := flag.Bool("cli", false, "--tui 的兼容别名")
-	headless := flag.Bool("headless", false, "仅起服务，不提供 Web UI")
-	version := flag.Bool("version", false, "输出版本")
-	flag.Parse()
+	// 子命令与 flag 共用同一个 FlagSet：解析剔除子命令后的参数。
+	fs := flag.NewFlagSet(string(mode), flag.ContinueOnError)
+	addr := fs.String("addr", "", "监听地址")
+	port := fs.Int("port", 0, "监听端口")
+	configPath := fs.String("config", "", "配置文件路径")
+	tuiMode := fs.Bool("tui", false, "启动后进入 TUI（Web UI 保持运行）")
+	cliMode := fs.Bool("cli", false, "--tui 的兼容别名")
+	headless := fs.Bool("headless", false, "仅起服务，不提供 Web UI")
+	version := fs.Bool("version", false, "输出版本")
+	if err := fs.Parse(rest); err != nil {
+		fatal(err)
+	}
+	// server 子命令显式启动服务；tui/cli 子命令等价于 --tui/--cli。
+	if mode == modeTUI || mode == modeCLI {
+		*tuiMode = true
+	}
 
 	cfg, cfgPath, err := config.LoadResolved(*configPath)
 	if err != nil {
