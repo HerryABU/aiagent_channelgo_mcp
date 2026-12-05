@@ -54,7 +54,10 @@
             <el-tag size="small" type="info" disable-transitions>{{ sourceLabel(p.git.source) }}</el-tag>
           </span>
           <span v-else class="muted">{{ (p.git && p.git.error) || '未探测到仓库' }}</span>
-          <el-button link size="small" style="margin-left:auto" @click="openGit(p)">探测</el-button>
+          <div style="margin-left:auto; display:flex; gap:4px">
+            <el-button link size="small" @click="openChanges(p)">改动</el-button>
+            <el-button link size="small" @click="openGit(p)">探测</el-button>
+          </div>
         </div>
 
         <div class="proj-foot">
@@ -111,6 +114,8 @@
       </template>
     </el-dialog>
 
+    <GitChanges v-model:visible="gcVisible" :folder="gcFolder" :name="gcName" />
+
     <el-dialog v-model="dialog" title="新建项目" width="520px">
       <el-form label-position="top">
         <el-form-item label="项目文件夹（存储身份，创建后不可改）">
@@ -135,6 +140,7 @@
 import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { api, query } from '../api.js';
+import GitChanges from './GitChanges.vue';
 
 const props = defineProps({ project: String, role: String, refreshKey: Number });
 const emit = defineEmits(['enter', 'manage']);
@@ -147,6 +153,9 @@ const gitForm = ref({ folder: '', bound: '', path: '' });
 const gitProbe = ref(null);
 const gitCandidates = ref([]);
 const probing = ref(false);
+const gcVisible = ref(false);
+const gcFolder = ref('');
+const gcName = ref('');
 
 const SOURCE_LABEL = {
   bound: '显式绑定',
@@ -195,6 +204,13 @@ async function load() {
   } catch (err) {
     if (err.code !== 'ADMIN_UNAUTHORIZED') ElMessage.error(err.message);
   }
+}
+
+// openChanges 打开改动记录抽屉：每次提交改了哪些文件、删了哪几行。
+function openChanges(p) {
+  gcFolder.value = p.folder;
+  gcName.value = p.name;
+  gcVisible.value = true;
 }
 
 // openGit 打开探测面板：先用 folder 模式列出全部候选，让软件自己找一遍仓库。
