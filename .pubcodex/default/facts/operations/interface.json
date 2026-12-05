@@ -12,6 +12,17 @@
       "visibility": { "domains": ["default"] },
       "status": "active",
       "content": "编译版合二为一：只有 dist/channelgo，discipline 为子命令。启动后 /logs 是聚合系统、审计、违规与消息事件的日志窗口；重复启动程序会附加到同一日志窗口；--tui（--cli 为兼容别名）进入文本界面，Web UI 与 server 保持运行。"
+    },
+    {
+      "id": "operations.catalog_api",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-05T01:30:00Z",
+      "commit": "f9177af",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "厂商与提示词模板走 internal/catalog 包，登记表落 data/catalog.json：GET /v1/admin/vendors、POST /v1/admin/vendor/save|delete；GET /v1/admin/prompts、GET /v1/admin/prompt?id=global|vendor:<id>、POST /v1/admin/prompt/save|reset|preview。提示词模板 global 为兜底、vendor:<id> 优先，占位符为 {{base_url}} 一类；都没保存时退回内置完整提示词。签发/轮换/更新 key 的响应带 template 字段标明来源。"
     }
   ]
 }

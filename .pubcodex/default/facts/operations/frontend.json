@@ -12,6 +12,17 @@
       "visibility": { "domains": ["default"] },
       "status": "active",
       "content": "Web UI 使用 Vue 3 SFC + Element Plus + Vite，按 CSR 客户端渲染；Go 单二进制只托管构建产物与 API。构建顺序为 npm ci && npm run build，再由 go:embed 把 internal/api/web/dist 打入单二进制。"
+    },
+    {
+      "id": "operations.frontend_sections",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-05T01:30:00Z",
+      "commit": "f9177af",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "操控台顶层分三块且不依赖项目选择：项目管理、提示词管理、智能体厂商管理。项目管理未选项目时是项目列表与统计；选中项目后进入项目内部，默认落在房间，左侧分组为房间、项目配置、会话与事件、日志控制台、接入与通道、公共记忆与裁决、审计与行动。项目配置页只展示当前项目。定时轮询只在项目管理分区运行，提示词与厂商页不轮询，避免打断正在编辑的草稿。"
     }
   ]
 }
