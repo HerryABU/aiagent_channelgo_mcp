@@ -3,7 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['[0-9]*.[0-9]*.[0-9]*']
   pull_request:
+
+permissions:
+  contents: write
 
 jobs:
   verify:
@@ -16,9 +20,18 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: 版本号一致性
+        run: bash scripts/check-version.sh
       - name: 构建 Vue CSR 前端
         working-directory: web
         run: npm ci --no-audit --no-fund && npm run build
+      - name: 前端产物与源码同步
+        run: |
+          if ! git diff --quiet -- internal/api/web/dist; then
+            git diff --stat -- internal/api/web/dist
+            echo "::error::提交的前端产物与本次构建结果不一致，请本地 npm run build 后一并提交 internal/api/web/dist"
+            exit 1
+          fi
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -31,9 +44,14 @@ jobs:
         run: go test ./...
       - name: 全量构建
         run: go build ./...
+      - name: 本机产物可运行且版本正确
+        run: |
+          go build -trimpath -ldflags "-s -w" -o dist/channelgo ./cmd/channelgo
+          ./dist/channelgo --version
+          bash scripts/check-version.sh
 
   build:
-    name: 跨平台单二进制构建
+    name: 全平台单二进制（${{ matrix.goos }}/${{ matrix.goarch }}）
     needs: verify
     strategy:
       fail-fast: false
@@ -42,12 +60,27 @@ jobs:
           - os: ubuntu-latest
             goos: linux
             goarch: amd64
-            binary: channelgo-linux-amd64
+            runnable: true
+          - os: ubuntu-latest
+            goos: linux
+            goarch: arm64
+          - os: ubuntu-latest
+            goos: darwin
+            goarch: amd64
+          - os: ubuntu-latest
+            goos: darwin
+            goarch: arm64
           - os: windows-latest
             goos: windows
             goarch: amd64
-            binary: channelgo-windows-amd64.exe
+            runnable: true
+          - os: ubuntu-latest
+            goos: windows
+            goarch: arm64
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,15 +95,74 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: 解析版本号
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*Version: "v\([0-9][0-9.]*\)".*/\1/p' internal/config/config.go | head -1)
+          test -n "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: 交叉构建
         env:
           CGO_ENABLED: 0
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: |
-          go build -trimpath -ldflags "-s -w" -o dist/${{ matrix.binary }} ./cmd/channelgo
+          set -euo pipefail
+          ext=""
+          if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
+          bin="dist/channelgo-${VERSION}-${GOOS}-${GOARCH}${ext}"
+          go build -trimpath -ldflags "-s -w" -o "$bin" ./cmd/channelgo
+          echo "BIN=$bin" >> "$GITHUB_ENV"
+          ls -lh "$bin"
+      - name: 本机可直接运行时校验版本
+        if: matrix.runnable
+        run: |
+          set -euo pipefail
+          "$BIN" --version
+          "$BIN" --version | grep -q "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.binary }}
-          path: dist/
+          name: channelgo-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/channelgo-*
           if-no-files-found: error
+
+  release:
+    name: 标签发布全平台产物
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: 校验产物版本与标签一致
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*Version: "v\([0-9][0-9.]*\)".*/\1/p' internal/config/config.go | head -1)
+          if [ "v$version" != "v${GITHUB_REF_NAME#v}" ]; then
+            echo "::error::标签 ${GITHUB_REF_NAME} 与配置版本 v$version 不一致"
+            exit 1
+          fi
+      - name: 生成校验和
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -1 channelgo-* | while read -r f; do
+            echo "  $f"
+          done
+          sha256sum channelgo-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          notes=$(git tag -l --format='%(contents)' "${GITHUB_REF_NAME}")
+          if [ -z "$notes" ]; then notes="channelgo ${GITHUB_REF_NAME}"; fi
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "channelgo ${GITHUB_REF_NAME}" \
+            --notes "$notes"
