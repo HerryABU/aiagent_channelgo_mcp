@@ -517,7 +517,7 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 
 | 编号 | 需求 |
 | --- | --- |
-| FR-X8 | 提示词以结构化资源形式内置（如 `hints/` 目录下的条目），按场景分文件存放，不写死在代码里 |
+| FR-X8 | 提示词以结构化资源形式内置（如 `internal/hints/data/` 下的条目），按场景分文件存放并经 `go:embed` 打进单二进制，不写死在代码里；`hints_dir` 仅作可选覆盖，目录不存在时回退内置库，保证从任意目录启动单二进制都不报错 |
 | FR-X9 | 提示词正文必须可版本化，变更需 commit 并记录影响范围 |
 | FR-X10 | 提示词不得包含实现细节或内部路径，只包含对外契约与修正指引 |
 | FR-X11 | 管理端可查看当前生效的提示词清单与版本，可导出 |
@@ -716,7 +716,8 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 | 编号 | 需求 |
 | --- | --- |
 | FR-B1 | 必须先启动 server，server 启动后统一占用一个 HTTP(S) 端口，Web UI 与管理 API 走同一端口或同端口分组路径 |
-| FR-B2 | 监听地址与端口支持「配置文件 + 命令行」双通道：配置文件用 `addr` / `port` 字段声明，通过 `--config <file>` 显式指定，未指定时依次查找 `channelgo.json`、`configs/channelgo.json`、`configs/config.json`（均不存在则用内置默认值），亦可用环境变量 `CHANNELGO_CONFIG` 指定路径；仓库自带 `configs/config.json` 为可直接修改的生效配置，改 `port` 后不带参数启动即生效；命令行 `--addr` / `--port` 仅本次覆盖、不写回文件，且优先级最高；启动横幅与 `/logs` 必须回显生效端口和配置来源；端口冲突时明确报错并退出 |
+| FR-B2 | 监听地址与端口支持「配置文件 + 命令行」双通道：配置文件用 `addr` / `port` 字段声明，通过 `--config <file>` 显式指定，未指定时依次查找 `channelgo.json`、`configs/channelgo.json`、`configs/config.json`（均不存在则用内置默认值），亦可用环境变量 `CHANNELGO_CONFIG` 指定路径；仓库自带 `configs/config.json` 为可直接修改的生效配置，改 `port` 后不带参数启动即生效；命令行 `--addr` / `--port` 仅本次覆盖、不写回文件，且优先级最高；启动横幅与 `/logs` 必须回显生效端口和配置来源；端口冲突时明确报错并退出；端口数值全仓只在 `config.DefaultPort` 定义一次，业务代码、接入提示词与帮助文案一律从生效配置派生，严禁硬编码 |
+| FR-B25 | 单二进制支持顶层子命令与帮助：`channelgo -help` / `help` / `-h` 输出用法并列出 `server`（默认，可省略）、`tui`、`cli`、`discipline`；显式 `server` 子命令先启动服务再进入界面，`tui` / `cli` 子命令等价于 `--tui` / `--cli`；子命令与 flag 共用同一解析链，保持无子命令时的默认 server 行为 |
 | FR-B3 | 不启动任何前端时，server 仍作为纯总线运行，Agent 可正常接入 |
 | FR-B4 | 启动后可通过浏览器访问该端口进入 Web UI |
 | FR-B5 | 启动参数 `--cli` 进入交互式命令行界面，与 Web UI 并行可用，二者共享同一后端与同一权限模型 |

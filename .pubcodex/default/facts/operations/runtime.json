@@ -12,6 +12,39 @@
       "visibility": { "domains": ["default"] },
       "status": "active",
       "content": "channelgo 先起 server 再进界面：go run ./cmd/channelgo --addr 127.0.0.1 --port 18080；--cli 与 Web UI 共用同一管理 API；登录为独立页面 /login，token 存本地后跳转 /。"
+    },
+    {
+      "id": "runtime.port-single-source",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-05T08:52:00Z",
+      "commit": "HEAD",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "端口严禁硬编码：数值只在 config.DefaultPort 定义一次；运行时端口经 命令行 > --config > CHANNELGO_CONFIG > configs/config.json > 内置默认 解析，接入提示词 base_url 取自服务端实际监听地址或请求 Host，帮助文案不含固定端口。"
+    },
+    {
+      "id": "runtime.embedded-hints",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-05T08:52:00Z",
+      "commit": "HEAD",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "协作契约提示词随二进制嵌入：internal/hints/data/*.json 经 go:embed 打包，hints_dir 仅作可选覆盖、目录缺失回退内置；单二进制拷贝到任意空目录可直接启动，hints_version 正常回显。"
+    },
+    {
+      "id": "runtime.subcommands",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-05T08:52:00Z",
+      "commit": "HEAD",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "顶层子命令：channelgo -help/help 输出帮助并列出 server（默认可省略）、tui、cli、discipline；server 先启动服务再进界面，tui/cli 等价于 --tui/--cli；无子命令保持默认 server。"
     }
   ]
 }
