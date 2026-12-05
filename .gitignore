@@ -9,3 +9,6 @@ data/
 /channelctl
 /dist/
 web/node_modules/
+
+# WorkBuddy 本地工作记忆（项目共享结论写在 .pubcodex）
+.workbuddy/
