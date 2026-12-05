@@ -201,33 +201,31 @@ func CachedResolve(t Target) Stat {
 	return stat
 }
 
-// Resolve 主动探测项目对应的仓库：优先返回「有提交」的候选；
-// 候选都存在但没有提交时返回首个已映射的候选；全都落空则回退到当前工作目录仓库。
-func Resolve(t Target) Stat {
+// Locate 返回 Resolve 会采用的探测点与统计快照，供提交明细与差异接口复用同一套判定。
+func Locate(t Target) (Probe, Stat, bool) {
 	limit := t.Limit
 	if limit <= 0 || limit > maxLimit {
 		limit = maxLimit
 	}
-	var first *Stat
+	var first *Hit
+	var firstStat Stat
 	for _, hit := range Hits(t) {
 		stat := Read(hit.Probe.RepoRoot, hit.Probe.Sub, limit)
 		if !stat.Available {
 			continue
 		}
-		stat.Source = hit.Source
-		stat.Path = hit.Probe.Path
-		stat.RepoPath = hit.Probe.RepoRoot
+		stat.Source, stat.Path, stat.RepoPath = hit.Source, hit.Probe.Path, hit.Probe.RepoRoot
 		if stat.Commits > 0 {
-			return stat
+			return hit.Probe, stat, true
 		}
 		// 目录不存在（mapped=false）的候选只作记录，不遮蔽后面的兜底。
 		if stat.Mapped && first == nil {
-			snapshot := stat
-			first = &snapshot
+			saved := hit
+			first, firstStat = &saved, stat
 		}
 	}
 	if first != nil {
-		return *first
+		return first.Probe, firstStat, true
 	}
 	if wd, err := os.Getwd(); err == nil {
 		if probe := Detect(wd); probe.IsRepo {
@@ -235,9 +233,18 @@ func Resolve(t Target) Stat {
 			if stat.Available {
 				stat.Source, stat.Path = SourceCwd, probe.RepoRoot
 				stat.Notes = []string{"未探测到该项目自己的工作区，暂用当前工作目录仓库整仓统计"}
-				return stat
+				return probe, stat, true
 			}
 		}
+	}
+	return Probe{}, Stat{}, false
+}
+
+// Resolve 主动探测项目对应的仓库：优先返回「有提交」的候选；
+// 候选都存在但没有提交时返回首个已映射的候选；全都落空则回退到当前工作目录仓库。
+func Resolve(t Target) Stat {
+	if _, stat, ok := Locate(t); ok {
+		return stat
 	}
 	return Stat{Error: "未探测到该项目对应的 git 仓库", Notes: []string{
 		"可在项目卡片的「探测 git」里指定仓库路径，或配置 git_roots / git_projects",

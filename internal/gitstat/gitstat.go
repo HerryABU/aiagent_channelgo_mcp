@@ -140,7 +140,8 @@ func count(v string) int {
 func git(dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
 	defer cancel()
-	full := append([]string{"-C", dir}, args...)
+	// core.quotepath=false：中文文件名直接输出，避免被转成 \\344\\270\\255 这类八进制转义。
+	full := append([]string{"-c", "core.quotepath=false", "-C", dir}, args...)
 	cmd := exec.CommandContext(ctx, "git", full...)
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
