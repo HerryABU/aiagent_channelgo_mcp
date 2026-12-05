@@ -3,7 +3,9 @@ package prompt
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Project 是提示词中展示的项目标识。
@@ -134,4 +136,45 @@ func roomScope(rooms []Room) string {
 		return "可在项目内任意房间收发。"
 	}
 	return "只允许在房间 " + strings.Join(ids, "、") + " 内收发（session_id 必须取自该列表）。"
+}
+
+// Vars 把 Input 展开成模板变量表，供管理端可编辑提示词模板渲染。
+// 键名与 catalog.Variables 一一对应；{{key}} 未提供明文时输出占位符。
+func Vars(in Input) map[string]string {
+	projects := in.Projects
+	if len(projects) == 0 {
+		projects = []Project{{Name: "default", Folder: "default"}}
+	}
+	rooms := in.Rooms
+	if len(rooms) == 0 {
+		rooms = []Room{{ID: "main", Name: "主控室"}}
+	}
+	key := in.Key
+	if key == "" {
+		key = placeholder
+	}
+	projItems := make([]string, 0, len(projects))
+	for _, p := range projects {
+		projItems = append(projItems, p.Name+"("+p.Folder+")")
+	}
+	roomItems := make([]string, 0, len(rooms))
+	for _, r := range rooms {
+		roomItems = append(roomItems, r.Name+"("+r.ID+")")
+	}
+	return map[string]string{
+		"base_url":        in.BaseURL,
+		"key":             key,
+		"key_id":          in.KeyID,
+		"vendor_id":       in.VendorID,
+		"agent_name":      in.AgentName,
+		"domain":          in.Domain,
+		"projects":        strings.Join(projItems, "、"),
+		"primary_project": projects[0].Name,
+		"primary_folder":  projects[0].Folder,
+		"rooms":           strings.Join(roomItems, "、"),
+		"primary_room":    rooms[0].ID,
+		"rate_per_sec":    strconv.Itoa(in.RatePerSec),
+		"max_concurrent":  strconv.Itoa(in.MaxConcurrent),
+		"generated_at":    time.Now().Format("2006-01-02 15:04:05"),
+	}
 }

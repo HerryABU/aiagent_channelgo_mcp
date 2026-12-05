@@ -3,6 +3,7 @@ package api
 
 import (
 	"aiagent_channelgo_mcp/internal/audit"
+	"aiagent_channelgo_mcp/internal/catalog"
 	"aiagent_channelgo_mcp/internal/config"
 	"aiagent_channelgo_mcp/internal/gitstat"
 	"aiagent_channelgo_mcp/internal/hints"
@@ -36,6 +37,7 @@ type Server struct {
 	audit         *audit.Store
 	logs          *audit.LogBuffer
 	gitb          *gitstat.BindingStore
+	cat           *catalog.Store
 	roles         map[string]string
 	buckets       map[string]*bucket
 	bucketMu      sync.Mutex
@@ -83,9 +85,13 @@ func New(cfg config.Config) (*Server, error) {
 	for folder, path := range cfg.GitProjects {
 		_ = gitb.Seed(folder, path)
 	}
+	cat, err := catalog.New(cfg.Abs("catalog.json"))
+	if err != nil {
+		return nil, err
+	}
 	return &Server{
 		cfg: cfg, keys: keys, projectReg: projects, changeTickets: project.NewTicketStore(), hints: hs, store: store, bus: message.NewBus(store, cfg.QueueSize),
-		rooms: rooms, mem: mem, audit: aud, logs: audit.NewLogBuffer(), gitb: gitb, buckets: map[string]*bucket{},
+		rooms: rooms, mem: mem, audit: aud, logs: audit.NewLogBuffer(), gitb: gitb, cat: cat, buckets: map[string]*bucket{},
 		roles: map[string]string{
 			cfg.AdminToken: "admin", "channelgo-ops": "ops", "channelgo-readonly": "readonly",
 		},
@@ -153,6 +159,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/admin/session", s.withAdmin(s.session))
 	mux.HandleFunc("POST /v1/admin/say", s.withAdmin(s.humanSay))
 	mux.HandleFunc("POST /v1/admin/channel", s.withAdmin(s.channelControl))
+	// 厂商登记表与可编辑提示词模板：鉴权与变量构造由 api 层注入，catalog 只管登记与渲染。
+	catalog.Register(mux, catalog.Options{
+		Store: s.cat, KeyCount: s.vendorKeyCount, AgentNames: s.vendorAgentNames,
+		Vars: s.promptVars, Wrap: s.withAdmin,
+		CanWrite: func(r *http.Request) bool {
+			role, _ := r.Context().Value(ctxKeyRole).(string)
+			return role == "admin" || role == "ops"
+		},
+	})
 	mux.HandleFunc("/", s.ui)
 	return mux
 }

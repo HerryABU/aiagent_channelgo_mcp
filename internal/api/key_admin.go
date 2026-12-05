@@ -1,6 +1,7 @@
 package api
 
 import (
+	"aiagent_channelgo_mcp/internal/catalog"
 	"aiagent_channelgo_mcp/internal/identity"
 	"aiagent_channelgo_mcp/internal/prompt"
 	"encoding/json"
@@ -48,9 +49,10 @@ func (s *Server) issueKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.adminAudit(r, "key.issue", map[string]any{"key_id": rec.ID, "rooms": rec.Rooms, "custom_secret": req.Secret != ""})
+	text, tpl := s.renderPrompt(s.promptInput(*rec, secret, baseURL(r)))
 	ok(w, trace, map[string]any{
 		"key_id": rec.ID, "secret": secret, "record": rec,
-		"prompt":  prompt.Build(s.promptInput(*rec, secret, baseURL(r))),
+		"prompt": text, "template": tpl,
 		"warning": "明文仅展示一次；提示词已包含明文，请立即复制保存",
 	})
 }
@@ -96,8 +98,10 @@ func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request) {
 	s.adminAudit(r, "key.rotate", map[string]any{"key_id": req.ID})
 	data := map[string]any{"key_id": req.ID, "secret": secret, "warning": "明文仅展示一次"}
 	if rec != nil {
+		text, tpl := s.renderPrompt(s.promptInput(*rec, secret, baseURL(r)))
 		data["record"] = rec
-		data["prompt"] = prompt.Build(s.promptInput(*rec, secret, baseURL(r)))
+		data["prompt"] = text
+		data["template"] = tpl
 	}
 	ok(w, trace, data)
 }
@@ -126,9 +130,10 @@ func (s *Server) updateKey(w http.ResponseWriter, r *http.Request) {
 		"key_id": rec.ID, "agent_name": rec.AgentName, "rooms": rec.Rooms,
 		"rate_per_sec": rec.RatePerSec, "max_concurrent": rec.MaxConcurrent, "secret_rotated": secret != "",
 	})
+	text, tpl := s.renderPrompt(s.promptInput(*rec, secret, baseURL(r)))
 	data := map[string]any{
 		"record": rec, "secret": secret, "secret_rotated": secret != "",
-		"prompt": prompt.Build(s.promptInput(*rec, secret, baseURL(r))),
+		"prompt": text, "template": tpl,
 	}
 	if secret == "" {
 		data["warning"] = "未提供新明文；提示词中的 key 为占位符，可再次粘贴明文生成"
@@ -157,10 +162,77 @@ func (s *Server) keyPrompt(w http.ResponseWriter, r *http.Request) {
 		bad(w, trace, http.StatusBadRequest, "KEY_SECRET_MISMATCH", "提供的明文与该 key 记录不匹配", nil)
 		return
 	}
+	text, tpl := s.renderPrompt(s.promptInput(*rec, secret, baseURL(r)))
 	ok(w, trace, map[string]any{
-		"prompt":       prompt.Build(s.promptInput(*rec, secret, baseURL(r))),
+		"prompt":       text,
 		"key_included": secret != "",
+		"template":     tpl,
 	})
+}
+
+// renderPrompt 优先生效可编辑模板；没有任何模板时退回内置完整提示词。
+// 第二个返回值是实际使用的模板 ID，"builtin" 表示内置提示词。
+func (s *Server) renderPrompt(in prompt.Input) (string, string) {
+	if tpl := s.cat.Effective(in.VendorID); tpl != nil {
+		return catalog.Render(tpl.Body, prompt.Vars(in)), tpl.ID
+	}
+	return prompt.Build(in), "builtin"
+}
+
+// vendorKeyCount 统计某厂商名下有效 key 数量。
+func (s *Server) vendorKeyCount(vendorID string) int {
+	count := 0
+	for _, rec := range s.keys.List() {
+		if rec.VendorID == vendorID && rec.Status == "active" {
+			count++
+		}
+	}
+	return count
+}
+
+// vendorAgentNames 汇总某厂商实际签发过的 Agent 名，去重后按首次出现排序。
+func (s *Server) vendorAgentNames(vendorID string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, rec := range s.keys.List() {
+		if rec.VendorID != vendorID || rec.AgentName == "" || seen[rec.AgentName] {
+			continue
+		}
+		seen[rec.AgentName] = true
+		out = append(out, rec.AgentName)
+	}
+	return out
+}
+
+// promptVars 为模板预览构造变量表：给了 key 就用该 key 的真实身份，否则用厂商默认参数。
+func (s *Server) promptVars(r *http.Request, keyID, vendorID string) (map[string]string, error) {
+	if keyID != "" {
+		rec := s.keys.Get(keyID)
+		if rec == nil {
+			return nil, &identity.Error{Code: "KEY_NOT_FOUND", Message: "预览用的 key 不存在"}
+		}
+		return prompt.Vars(s.promptInput(*rec, "", baseURL(r))), nil
+	}
+	projects := s.projectReg.List()
+	primary := prompt.Project{Name: "default", Folder: "default"}
+	if len(projects) > 0 {
+		primary = prompt.Project{Name: projects[0].Name, Folder: projects[0].Folder, Aliases: projects[0].Aliases}
+	}
+	rooms := []prompt.Room{{ID: "main", Name: "主控室"}}
+	for _, found := range s.rooms.List(primary.Folder) {
+		if found.ArchivedAt == "" {
+			rooms = []prompt.Room{{ID: found.ID, Name: found.Name}}
+			break
+		}
+	}
+	agent := "agent"
+	if v := s.cat.Vendor(vendorID); v != nil && len(v.Agents) > 0 {
+		agent = v.Agents[0]
+	}
+	return prompt.Vars(prompt.Input{
+		BaseURL: baseURL(r), KeyID: "PREVIEW", VendorID: vendorID, AgentName: agent, Domain: "default",
+		Projects: []prompt.Project{primary}, Rooms: rooms, RatePerSec: 10, MaxConcurrent: 4,
+	}), nil
 }
 
 // promptInput 汇总项目与房间的可读标识，供提示词生成复用。
