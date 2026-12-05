@@ -746,6 +746,17 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 | FR-G9 | Agent 可用自己的 key 读取同一份改动：`GET /v1/git/changes`（清单）、`GET /v1/git/commit?hash=…&all=1`（逐行删改），只读、不写仓库、不需要管理端口令；`/v1/hello` 需声明这两个入口 |
 | FR-G10 | 清单支持 `limit`/`skip` 分页，多取一条判断 `has_more`；多文件差异默认最多 6 个文件，可 `files` 调至 20；提交内文件超过 200 个时截断并标记 `truncated_files` |
 
+#### 7.0E 版本与发布：单源版本号 + 全平台产物（FR-B11..FR-B16）
+
+| 编号 | 需求 |
+| --- | --- |
+| FR-B11 | 版本号只有一个来源：`internal/config` 默认 `Version`；`configs/config.example.json`、`web/package.json`、`web/package-lock.json` 必须与之相等，由 `scripts/check-version.sh` 校验，不一致即失败 |
+| FR-B12 | `scripts/build.sh` 必须产出与平台匹配的文件名：Windows（Git Bash/MSYS/Cygwin）为 `dist/channelgo.exe`，其余为 `dist/channelgo`；构建先写临时名再换名，避免覆盖正在运行的 exe 失败，且构建结束直接打印二进制版本 |
+| FR-B13 | CI 构建矩阵覆盖全平台：linux(amd64/arm64)、darwin(amd64/arm64)、windows(amd64/arm64) 六个目标，产物统一命名 `channelgo-<version>-<goos>-<goarch>[.exe]`；宿主可直接执行的目标必须跑 `--version` 并断言等于配置版本 |
+| FR-B14 | 推送版本 tag 时 CI 先校验标签与配置版本一致，再生成 `SHA256SUMS.txt` 并把六个平台单二进制作为 GitHub Release 附件发布 |
+| FR-B15 | 仓库内提交的前端产物 `internal/api/web/dist` 必须与一次 `npm run build` 的结果完全一致，CI 逐字节比对，防止「源码改了产物没重建」导致单二进制里跑旧界面 |
+| FR-B16 | 行尾由仓库决定：`.gitattributes` 强制 `*.sh` 为 LF（CRLF 会让 CI 上的 bash 解析失败），Go/Vue/YAML/JSON/MD 统一 LF，二进制文件标记 `binary` |
+
 ### 7.0A Web UI 与 CLI 的能力矩阵
 
 | 能力 | Web UI | CLI |
