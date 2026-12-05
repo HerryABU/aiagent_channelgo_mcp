@@ -17,10 +17,11 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Message }
 
-// dataset 是落盘结构；厂商与模板合存一个文件，写入用临时文件 + rename 保证原子性。
+// dataset 是落盘结构；厂商、模板与系统提示词合存一个文件，写入用临时文件 + rename 保证原子性。
 type dataset struct {
-	Vendors   []Vendor   `json:"vendors"`
-	Templates []Template `json:"templates"`
+	Vendors   []Vendor     `json:"vendors"`
+	Templates []Template   `json:"templates"`
+	System    SystemPrompt `json:"system_prompt"`
 }
 
 // Store 是厂商与模板的唯一内存副本，读写都需要经过它。

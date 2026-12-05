@@ -41,6 +41,9 @@ func Register(mux *http.ServeMux, o Options) {
 	mux.HandleFunc("POST /v1/admin/prompt/save", wrap(h.savePrompt))
 	mux.HandleFunc("POST /v1/admin/prompt/reset", wrap(h.resetPrompt))
 	mux.HandleFunc("POST /v1/admin/prompt/preview", wrap(h.previewPrompt))
+	mux.HandleFunc("GET /v1/admin/system-prompt", wrap(h.getSystemPrompt))
+	mux.HandleFunc("POST /v1/admin/system-prompt/save", wrap(h.saveSystemPrompt))
+	mux.HandleFunc("POST /v1/admin/system-prompt/reset", wrap(h.resetSystemPrompt))
 }
 
 // listVendors 返回厂商列表，附带 key 数、实际 Agent 名与模板状态。

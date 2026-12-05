@@ -2,10 +2,12 @@ package api
 
 import (
 	"aiagent_channelgo_mcp/internal/audit"
+	"aiagent_channelgo_mcp/internal/catalog"
 	"aiagent_channelgo_mcp/internal/hints"
 	"aiagent_channelgo_mcp/internal/identity"
 	"aiagent_channelgo_mcp/internal/message"
 	"aiagent_channelgo_mcp/internal/project"
+	"aiagent_channelgo_mcp/internal/prompt"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -61,6 +63,11 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 		"delivery":      map[string]any{"modes": []string{"broadcast", "direct"}, "scopes": []string{"domain", "topic", "agents"}},
 		"visibility":    map[string]any{"default": "domain", "private": "仅自己与目标可见"},
 		"changes":       map[string]any{"list": "/v1/git/changes", "detail": "/v1/git/commit?hash=<hash>&all=1"},
+	}
+	// 系统提示词：告知 Agent 本软件如何接入与使用；用真实 key 与监听地址渲染，始终下发。
+	// 这是接入必读说明，与场景化的 data.hints 分开，不受 X-SysPrompt 关闭影响。
+	if body, _ := s.cat.SystemPromptText(); body != "" {
+		data["system_prompt"] = catalog.Render(body, prompt.Vars(s.promptInput(*rec, "", baseURL(r))))
 	}
 	data = s.withHints(r, data, sw, hintMode(r), "handshake", "session", "project")
 	_ = s.audit.Write(audit.Record{ProjectID: pid, Action: "handshake", Actor: triple, TraceID: trace, SourceIP: remoteIP(r)})
