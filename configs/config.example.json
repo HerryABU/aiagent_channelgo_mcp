@@ -4,7 +4,7 @@
   "data_dir": "data",
   "hints_dir": "hints",
   "pubcodex_dir": ".pubcodex",
-  "version": "v0.0.6",
+  "version": "v0.0.8",
   "max_pull_limit": 200,
   "queue_size": 256,
   "max_file_lines": 500,
