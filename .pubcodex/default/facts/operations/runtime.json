@@ -45,6 +45,17 @@
       "visibility": { "domains": ["default"] },
       "status": "active",
       "content": "顶层子命令：channelgo -help/help 输出帮助并列出 server（默认可省略）、tui、cli、discipline；server 先启动服务再进界面，tui/cli 等价于 --tui/--cli；无子命令保持默认 server。"
+    },
+    {
+      "id": "runtime.system-prompt",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-05T10:55:00Z",
+      "commit": "f66062b",
+      "visibility": { "domains": ["default"] },
+      "status": "active",
+      "content": "系统提示词独立可编辑：catalog 存 data/catalog.json 的 system_prompt 字段，内置完整软件用法说明；管理 API GET/POST /v1/admin/system-prompt[ save|reset]（withAdmin 鉴权、写需 confirm）；GET /v1/hello 下发 data.system_prompt，用真实 key 与监听地址渲染，不受 X-SysPrompt 关闭影响。Web 提示词管理页首项与 TUI「提示词」分区（e 编辑、Ctrl+S 保存、Esc 取消、:prompt 命令）均可编辑，改动即时生效。"
     }
   ]
 }
