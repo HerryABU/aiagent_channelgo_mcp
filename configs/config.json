@@ -1,0 +1,19 @@
+{
+  "addr": "127.0.0.1",
+  "port": 18080,
+  "data_dir": "data",
+  "hints_dir": "hints",
+  "pubcodex_dir": ".pubcodex",
+  "version": "v0.0.8",
+  "max_pull_limit": 200,
+  "queue_size": 256,
+  "max_file_lines": 500,
+  "max_dir_files": 10,
+  "max_commit_files": 12,
+  "violation_freeze_at": 10,
+  "bridge_git": false,
+  "admin_token": "channelgo-admin",
+  "git_limit": 200,
+  "git_roots": [],
+  "git_projects": {}
+}

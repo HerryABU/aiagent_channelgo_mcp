@@ -72,6 +72,23 @@ func TestDiscoversConfigsDir(t *testing.T) {
 	}
 }
 
+// TestShippedConfigFile 保证仓库自带的 configs/config.json 可被直接修改端口，且命令行端口仍可覆盖。
+func TestShippedConfigFile(t *testing.T) {
+	t.Setenv("CHANNELGO_CONFIG", "")
+	path := filepath.Join("..", "..", "configs", "config.json")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("仓库默认配置应可加载: %v", err)
+	}
+	if cfg.Port != 18080 {
+		t.Fatalf("仓库默认端口应为 18080，实际 %d", cfg.Port)
+	}
+	cfg.Override("", 19099)
+	if cfg.Port != 19099 {
+		t.Fatalf("命令行端口应覆盖配置文件端口，实际 %d", cfg.Port)
+	}
+}
+
 func TestExplicitConfigWins(t *testing.T) {
 	t.Setenv("CHANNELGO_CONFIG", "")
 	dir := t.TempDir()
