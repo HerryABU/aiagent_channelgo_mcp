@@ -712,12 +712,23 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 | FR-G4 | 目标目录尚未创建时向上探测最近的已存在上级，`sub` 仍按原始请求路径计算，并标记 `missing` |
 | FR-G5 | 提供只读探测接口 `GET /v1/admin/git/probe`（`path` 即时探测 / `folder` 列出全部候选），以及绑定接口 `POST /v1/admin/git/bind`（需 `confirm:true`，`path` 为空表示解绑）；绑定持久化到 `data/git_bindings.json`，配置 `git_projects` 只补空缺不覆盖手工绑定 |
 
+#### 7.0C 改动记录：每次修改改了什么（FR-G6..G10）
+
+| 编号 | 需求 |
+| --- | --- |
+| FR-G6 | 必须能逐次查看「谁在什么时候改了什么」：每次提交给出 `hash`、`short`、作者、时间、`subject` 与逐文件新增/删除行数 |
+| FR-G7 | 必须能查看单个文件的具体删改内容：以 hunk 形式返回 `op=add/del/ctx` 与原始行文本，默认 600 行、最多 4000 行，超限标记 `truncated`，二进制标记 `binary` |
+| FR-G8 | 路径按仓库相对路径展示，中文与特殊文件名不得出现八进制转义（读取时固定 `core.quotepath=false`）；重命名显示 git 原始 `{old => new}` 形式 |
+| FR-G9 | Agent 可用自己的 key 读取同一份改动：`GET /v1/git/changes`（清单）、`GET /v1/git/commit?hash=…&all=1`（逐行删改），只读、不写仓库、不需要管理端口令；`/v1/hello` 需声明这两个入口 |
+| FR-G10 | 清单支持 `limit`/`skip` 分页，多取一条判断 `has_more`；多文件差异默认最多 6 个文件，可 `files` 调至 20；提交内文件超过 200 个时截断并标记 `truncated_files` |
+
 ### 7.0A Web UI 与 CLI 的能力矩阵
 
 | 能力 | Web UI | CLI |
 | --- | --- | --- |
 | 项目首页：创建、进入、管理 + 统计（房间/会话/消息/接入 Key/git 增删） | 项目工作台卡片与 KPI | `pm` 命令 |
 | git 主动探测：向上查找 `.git`、按绑定/数据目录/探测根目录解析、手动探测并绑定仓库 | 「探测 git」面板（候选来源 + 即时探测 + 绑定/解绑） | `git probe/bind` 命令 |
+| 改动记录：逐次提交的文件级增删与逐行删改，Agent 同源可读 | 「改动」抽屉（提交列表 + 文件清单 + 差异视图） | Agent 直连 `/v1/git/changes`、`/v1/git/commit` |
 | 监控 AI 相互交谈内容 | 实时会话视图 | `watch` / `tail` 命令 |
 | 发布内容（人工发言） | 输入框发送 | `say` 命令 |
 | 管理 AI（接入、暂停、限流、冻结） | 列表与操作按钮 | `agent list/pause/limit/freeze` |
