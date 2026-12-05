@@ -4,8 +4,8 @@
       <div>
         <h2 class="page-title">提示词管理</h2>
         <p class="hint" style="margin:4px 0 0">
-          这里是签发给 Agent 的接入提示词。厂商级模板优先于全局模板；两者都没有时，使用内置完整提示词。
-          正文支持 <code v-pre>{{变量}}</code>，未定义的占位符会原样保留。
+          「系统提示词」告知 Agent 本软件如何使用，握手时下发；接入模板则是签发 Key 时给 Agent 的连接说明。
+          厂商级模板优先于全局模板；两者都没有时，使用内置完整提示词。正文支持 <code v-pre>{{变量}}</code>，未定义的占位符会原样保留。
         </p>
       </div>
       <div style="display:flex; gap:8px">
@@ -33,7 +33,7 @@
             <el-option v-for="k in keys" :key="k.id" :label="k.name + ' · ' + k.vendor_id + '/' + k.agent_name" :value="k.id" />
           </el-select>
           <el-button size="small" @click="preview">预览渲染</el-button>
-          <el-button size="small" :disabled="role === 'readonly'" @click="fillSkeleton">填入默认骨架</el-button>
+          <el-button size="small" :disabled="role === 'readonly'" @click="fillSkeleton">{{ draft.scope === 'system' ? '载入内置说明' : '填入默认骨架' }}</el-button>
           <span class="hint" style="margin:0">{{ draft.saved ? '已保存为自定义模板' : '当前未自定义，使用内置提示词' }}</span>
         </div>
 
@@ -45,7 +45,7 @@
         </div>
 
         <el-input ref="bodyRef" v-model="draft.body" type="textarea" :rows="22" class="prompt-body"
-          placeholder="留空则继续使用内置完整提示词；也可以点右上角「填入默认骨架」起步。" />
+          placeholder="留空则继续使用内置提示词；也可以点右上角按钮载入内置内容起步。" />
       </div>
     </div>
 
@@ -73,9 +73,10 @@ import { ElMessage } from 'element-plus';
 import { api } from '../api.js';
 
 const props = defineProps({ role: String, refreshKey: Number });
-const current = ref('global');
+const current = ref('system');
 const variables = ref([]);
 const defaultBody = ref('');
+const systemSaved = ref(false);
 const globalSaved = ref(false);
 const vendors = ref([]);
 const keys = ref([]);
@@ -90,7 +91,10 @@ const bodyRef = ref(null);
 let loadedOnce = false;
 
 const scopeItems = computed(() => {
-  const list = [{ id: 'global', label: '全局默认模板', sub: '所有厂商的兜底', saved: globalSaved.value }];
+  const list = [
+    { id: 'system', label: '系统提示词', sub: '软件用法 · 握手时下发', saved: systemSaved.value },
+    { id: 'global', label: '全局默认模板', sub: '所有厂商的兜底', saved: globalSaved.value },
+  ];
   return list.concat(vendors.value.map((v) => ({
     id: 'vendor:' + v.id, label: v.name, sub: 'vendor_id: ' + v.id,
     saved: Boolean(v.template_saved && v.template_id === 'vendor:' + v.id),
@@ -99,12 +103,14 @@ const scopeItems = computed(() => {
 
 async function load() {
   try {
-    const [p, v] = await Promise.all([
+    const [p, v, sys] = await Promise.all([
       api('GET', '/v1/admin/prompts'),
       api('GET', '/v1/admin/vendors'),
+      api('GET', '/v1/admin/system-prompt'),
     ]);
-    variables.value = p.variables || [];
-    defaultBody.value = p.default_body || '';
+    variables.value = sys.variables || p.variables || [];
+    defaultBody.value = sys.default_body || p.default_body || '';
+    systemSaved.value = Boolean(sys.saved);
     globalSaved.value = Boolean(p.global_template);
     vendors.value = v.items || [];
     // 只在本页首次载入时挂钩模板；后续定时刷新不覆盖正在编辑的草稿。
@@ -122,8 +128,16 @@ async function load() {
 }
 
 async function loadTemplate(id) {
-  const d = await api('GET', '/v1/admin/prompt?id=' + encodeURIComponent(id));
   current.value = id;
+  if (id === 'system') {
+    const d = await api('GET', '/v1/admin/system-prompt');
+    draft.value = {
+      id: 'system', name: d.name || '系统提示词（软件用法）', body: d.body || '',
+      scope: 'system', vendor_id: '', saved: Boolean(d.saved),
+    };
+    return;
+  }
+  const d = await api('GET', '/v1/admin/prompt?id=' + encodeURIComponent(id));
   const tpl = d.template || {};
   draft.value = {
     id, name: tpl.name || '', body: d.saved ? (tpl.body || '') : '',
@@ -162,13 +176,19 @@ async function save() {
   }
   saving.value = true;
   try {
-    const out = await api('POST', '/v1/admin/prompt/save', {
-      scope: draft.value.scope, vendor_id: draft.value.vendor_id,
-      name: draft.value.name, body: draft.value.body, confirm: true,
-    });
-    draft.value.saved = true;
-    draft.value.name = out.template.name;
-    ElMessage.success('模板已保存，签发提示词即刻按此渲染');
+    if (draft.value.scope === 'system') {
+      await api('POST', '/v1/admin/system-prompt/save', { body: draft.value.body, confirm: true });
+      draft.value.saved = true;
+      ElMessage.success('系统提示词已保存，Agent 握手时即刻按此下发');
+    } else {
+      const out = await api('POST', '/v1/admin/prompt/save', {
+        scope: draft.value.scope, vendor_id: draft.value.vendor_id,
+        name: draft.value.name, body: draft.value.body, confirm: true,
+      });
+      draft.value.saved = true;
+      draft.value.name = out.template.name;
+      ElMessage.success('模板已保存，签发提示词即刻按此渲染');
+    }
     await load();
   } catch (err) {
     ElMessage.error(err.message);
@@ -179,7 +199,11 @@ async function save() {
 
 async function reset() {
   try {
-    await api('POST', '/v1/admin/prompt/reset', { id: draft.value.id, confirm: true });
+    if (draft.value.scope === 'system') {
+      await api('POST', '/v1/admin/system-prompt/reset', { confirm: true });
+    } else {
+      await api('POST', '/v1/admin/prompt/reset', { id: draft.value.id, confirm: true });
+    }
     ElMessage.success('已恢复内置提示词');
     await load();
     await loadTemplate(draft.value.id);
@@ -190,8 +214,10 @@ async function reset() {
 
 async function preview() {
   try {
+    // 系统提示词与接入模板共用渲染预览：传任意 body，变量按所选 Key/厂商渲染。
     const out = await api('POST', '/v1/admin/prompt/preview', {
-      id: draft.value.id, body: draft.value.body, key_id: previewKey.value, vendor_id: draft.value.vendor_id,
+      id: draft.value.scope === 'system' ? 'global' : draft.value.id,
+      body: draft.value.body, key_id: previewKey.value, vendor_id: draft.value.vendor_id,
     });
     previewText.value = out.prompt;
     previewVars.value = out.vars || {};
