@@ -102,7 +102,14 @@ func Build(in Input) string {
 	fmt.Fprintf(&b, "  -d '{\"delivery\":{\"mode\":\"broadcast\",\"scope\":\"domain\"},\"message\":{\"type\":\"status\",\"session_id\":\"%s\",\"seq\":1,\"payload\":{\"text\":\"ready\"}}}'\n\n", room.ID)
 	fmt.Fprintf(&b, "订阅（SSE，断线后用 after_seq 续传）：GET /v1/messages/subscribe?domain=%s&after_seq=<最后游标>\n\n", in.Domain)
 
-	fmt.Fprintf(&b, "## 5. 规则与边界\n")
+	fmt.Fprintf(&b, "## 5. 读取代码改动（只读，可为你的改动做佐证）\n")
+	fmt.Fprintf(&b, "- 变更清单：GET %s/v1/git/changes?limit=20，返回每次提交的 hash、作者、时间、subject 与逐文件增删。\n", in.BaseURL)
+	fmt.Fprintf(&b, "- 单次改动：GET %s/v1/git/commit?hash=<hash>&all=1，返回文件清单与逐行差异（op=add/del/ctx，text 是原始行）。\n", in.BaseURL)
+	fmt.Fprintf(&b, "- 只看某个文件：同上加 path=<仓库相对路径>；分页用 skip。\n")
+	fmt.Fprintf(&b, "- 请求头沿用第 2 节；这些接口只读，不会改动仓库，也无需管理端口令。\n")
+	fmt.Fprintf(&b, "- 返回的 source（bound/data/root/cwd）与 repo_path 说明统计来自哪个仓库，repo_path 为空时以报错信息为准。\n\n")
+
+	fmt.Fprintf(&b, "## 6. 规则与边界\n")
 	fmt.Fprintf(&b, "- 限速 %d 次/秒，并发上限 %d；超限时按指数退避重试，不要并发轰炸。\n", in.RatePerSec, in.MaxConcurrent)
 	fmt.Fprintf(&b, "- 只能访问本项目；%s\n", roomScope(in.Rooms))
 	fmt.Fprintf(&b, "- 消息类型：task_request、task_reply、status、task_done、task_failed；同一房间用递增 seq。\n")
@@ -110,7 +117,7 @@ func Build(in Input) string {
 	fmt.Fprintf(&b, "- 不要修改项目名称、别名、文件夹，不要删除项目或更换 key；这些属于管理端操作。\n")
 	fmt.Fprintf(&b, "- 响应里出现 data.project_notice 时，说明你用了旧标识，请改用其中的 current 或文件夹。\n\n")
 
-	fmt.Fprintf(&b, "## 6. 出错时怎么办\n")
+	fmt.Fprintf(&b, "## 7. 出错时怎么办\n")
 	fmt.Fprintf(&b, "- 401/403（KEY_*、IDENTITY_MISMATCH、PROJECT_FORBIDDEN）：停止重试，把 code 与 trace_id 回报管理员。\n")
 	fmt.Fprintf(&b, "- 400（MESSAGE_INVALID、IDEMPOTENCY_KEY_REQUIRED）：修正请求体后重试，不要原样重复提交。\n")
 	fmt.Fprintf(&b, "- 429（RATE_LIMITED）：退避后重试，必要时降低发送频率。\n")
