@@ -61,6 +61,21 @@
       },
       "status": "active",
       "content": "CI（.github/workflows/ci.yml）三段：verify 跑版本一致性、前端构建、dist 与源码同步（git diff --quiet internal/api/web/dist）、discipline、vet、test 与本机产物 --version；build 矩阵为 linux/darwin/windows × amd64/arm64 六个目标，产物名 channelgo-<version>-<goos>-<goarch>[.exe]；release 在 tag 推送时校验标签与配置版本一致、生成 SHA256SUMS.txt 并用 gh 创建 Release。.gitattributes 强制 *.sh 为 LF，否则 Windows 检出 CRLF 会让 CI 的 bash 解析失败。"
+    },
+    {
+      "id": "operations.fullscreen_tui",
+      "version": 1,
+      "vendor_id": "workbuddy",
+      "agent_name": "WorkBuddy",
+      "written_at": "2026-12-05T08:20:00Z",
+      "commit": "1f8870f",
+      "visibility": {
+        "domains": [
+          "default"
+        ]
+      },
+      "status": "active",
+      "content": "--tui（--cli 为别名）进入 internal/tui 的全屏分区界面：tview/tcell 四区布局（顶部状态条 / 左侧九分区 / 中间列表 / 右侧 JSON 详情 / 底部键位与输入行），复用 /v1/admin 接口，5 秒自动刷新并保留光标；键位 j/k、↵、/、:、Tab、r、q，命令 :help/:refresh/:project/:filter/:clear/:web/:quit。非 TTY（管道/CI）回退到 internal/cli 的行式 TUI；端口占用时 --tui 直接附加现有实例。单测用 tcell SimulationScreen 验证布局与按键，不依赖真实终端。"
     }
   ]
 }

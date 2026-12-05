@@ -757,6 +757,19 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 | FR-B15 | 仓库内提交的前端产物 `internal/api/web/dist` 必须与一次 `npm run build` 的结果完全一致，CI 逐字节比对，防止「源码改了产物没重建」导致单二进制里跑旧界面 |
 | FR-B16 | 行尾由仓库决定：`.gitattributes` 强制 `*.sh` 为 LF（CRLF 会让 CI 上的 bash 解析失败），Go/Vue/YAML/JSON/MD 统一 LF，二进制文件标记 `binary` |
 
+#### 7.0F 全屏文本界面 TUI（FR-B17..FR-B24）
+
+| 编号 | 需求 |
+| --- | --- |
+| FR-B17 | `--tui`（`--cli` 为兼容别名）进入全屏分区式 TUI；Web UI 与 server 保持运行，二者共享同一后端与权限模型。端口已被占用时 `--tui` 直接附加到现有实例，不另起服务 |
+| FR-B18 | TUI 为四区布局：顶部状态条（服务地址、当前分区、项目、过滤、状态、更新时间）、左侧分区列表、中间数据列表、右侧原始 JSON 详情、底部常驻键位条与输入行 |
+| FR-B19 | 分区固定为 概览 / 项目 / 房间 / Key / Agent / 日志 / 审计 / 记忆 / Git，均从现有 `/v1/admin` 接口取数，不新增后端接口；Git 分区按当前项目 `folder` 取提交清单 |
+| FR-B20 | 键位：`j/k` 或方向键移动、`↵` 查看详情、`/` 过滤、`:` 命令模式、`Tab`/`Shift+Tab` 切分区、`r` 刷新、`q`/`Ctrl+C` 退出；命令支持 `:help`、`:refresh`、`:overview` 等分区名、`:project <folder>`、`:filter <text>`、`:clear`、`:web`、`:quit` |
+| FR-B21 | 每 5 秒自动刷新当前分区，输入框聚焦时暂停；刷新保留当前分区光标位置，不打断正在输入的内容 |
+| FR-B22 | 非 TTY（管道、CI、重定向）自动回退到原有行式 TUI，保证脚本化调用不挂死；回退路径与全屏路径共用同一鉴权与 API |
+| FR-B23 | TUI 独立为 `internal/tui` 包（tview/tcell），不引入后端依赖、不反向依赖 server；CLI 层只保留非 TTY 回退与 discipline 子命令，避免上帝类 |
+| FR-B24 | 用 tcell 模拟屏幕做布局与按键单测（四区标题实际渲染、Tab 切分区、`:` 进命令模式），并提供纯函数级行数据/过滤/命令解析测试；不依赖真实终端即可回归 |
+
 ### 7.0A Web UI 与 CLI 的能力矩阵
 
 | 能力 | Web UI | CLI |
