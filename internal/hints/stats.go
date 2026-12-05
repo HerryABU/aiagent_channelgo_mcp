@@ -4,22 +4,22 @@ import "sync/atomic"
 
 // Stats 分别统计提示命中与阻断（拒收）次数，供管理端提示词页展示。
 type Stats struct {
-	hitTotal    atomic.Uint64
-	blockTotal  atomic.Uint64
-	disabled    atomic.Uint64
+	hitTotal   atomic.Uint64
+	blockTotal atomic.Uint64
+	disabled   atomic.Uint64
 }
 
 func newStats() *Stats { return &Stats{} }
 
-func (s *Stats) hit(string)      { s.hitTotal.Add(1) }
-func (s *Stats) Blocked()        { s.blockTotal.Add(1) }
-func (s *Stats) Disabled()       { s.disabled.Add(1) }
+func (s *Stats) hit(string) { s.hitTotal.Add(1) }
+func (s *Stats) Blocked()   { s.blockTotal.Add(1) }
+func (s *Stats) Disabled()  { s.disabled.Add(1) }
 
 // Snapshot 返回统计快照。
 func (s *Stats) Snapshot() map[string]uint64 {
 	return map[string]uint64{
-		"hit": s.hitTotal.Load(),
-		"blocked": s.blockTotal.Load(),
+		"hit":      s.hitTotal.Load(),
+		"blocked":  s.blockTotal.Load(),
 		"disabled": s.disabled.Load(),
 	}
 }
