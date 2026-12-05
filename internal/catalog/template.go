@@ -25,7 +25,7 @@ type Variable struct {
 // Variables 返回渲染模板时支持的占位符；未识别的占位符原样保留。
 func Variables() []Variable {
 	return []Variable{
-		{"base_url", "服务地址，如 http://127.0.0.1:18080"},
+		{"base_url", "服务地址，取自服务端实际监听配置（http://<地址>:<端口>）"},
 		{"key", "该 key 的明文（未提供时为占位符）"},
 		{"key_id", "Key ID"},
 		{"vendor_id", "厂商 ID"},

@@ -8,6 +8,13 @@ import (
 	"path/filepath"
 )
 
+// DefaultAddr / DefaultPort 是内置兜底值，全仓仅此一处定义；
+// 运行端口一律经 命令行 > 环境变量 > 配置文件 > 此处 解析，禁止在业务代码里写死端口。
+const (
+	DefaultAddr = "127.0.0.1"
+	DefaultPort = 18080
+)
+
 // Config 是 channelgo 的部署级配置；所有阈值集中在此处，便于纪律校验复用。
 type Config struct {
 	Addr              string            `json:"addr"`
@@ -32,7 +39,7 @@ type Config struct {
 // Default 返回可直接运行的默认配置。
 func Default() Config {
 	return Config{
-		Addr: "127.0.0.1", Port: 18080, DataDir: "data",
+		Addr: DefaultAddr, Port: DefaultPort, DataDir: "data",
 		HintsDir: "hints", PubcodexDir: ".pubcodex", Version: "v0.0.8",
 		MaxPullLimit: 200, QueueSize: 256, MaxFileLines: 500,
 		MaxDirFiles: 10, MaxCommitFiles: 12, ViolationFreezeAt: 10,

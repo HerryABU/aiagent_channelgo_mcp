@@ -31,8 +31,28 @@ func TestNoConfigUsesDefaults(t *testing.T) {
 	if path != "" {
 		t.Fatalf("无配置文件时应回显空路径，实际 %q", path)
 	}
-	if cfg.Port != 18080 || cfg.Addr != "127.0.0.1" {
+	if cfg.Port != DefaultPort || cfg.Addr != DefaultAddr {
 		t.Fatalf("默认监听应回到内置值，实际 %s:%d", cfg.Addr, cfg.Port)
+	}
+}
+
+// TestPortIsConfigDriven 断言端口由配置/命令行决定，默认常量可整体替换。
+func TestPortIsConfigDriven(t *testing.T) {
+	t.Setenv("CHANNELGO_CONFIG", "")
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeFile(t, dir, "channelgo.json", `{"port":19077}`)
+
+	cfg, _, err := LoadResolved("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Port != 19077 {
+		t.Fatalf("端口应来自配置文件，实际 %d", cfg.Port)
+	}
+	cfg.Override("", 19078)
+	if cfg.Port != 19078 {
+		t.Fatalf("命令行端口应覆盖配置文件，实际 %d", cfg.Port)
 	}
 }
 
