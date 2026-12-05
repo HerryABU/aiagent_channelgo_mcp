@@ -99,7 +99,7 @@ func (m *model) detailText() string {
 	if m.detail == nil {
 		return "[green]channelgo 全屏文本界面[-]\n\n分区: " + sections[m.section].label +
 			"\n项目: " + m.project + "\n过滤: " + m.filter +
-			"\n\nj/k 移动  ↵ 详情  / 过滤  : 命令  Tab 切分区  r 刷新  q 退出"
+			"\n\nTab 切面板  h/l 切分区  j/k 移动  ↵ 详情  / 过滤  : 命令  r 刷新  q 退出"
 	}
 	b, _ := json.MarshalIndent(m.detail, "", "  ")
 	return "[green]选中详情[-]\n" + string(b)

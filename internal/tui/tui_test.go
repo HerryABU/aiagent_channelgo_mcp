@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 func TestGenericRowsGit(t *testing.T) {
@@ -131,19 +132,51 @@ func TestKeyNavigation(t *testing.T) {
 	}()
 
 	time.Sleep(80 * time.Millisecond)
-	screen.InjectKey(tcell.KeyTab, 0, tcell.ModNone)
-	time.Sleep(80 * time.Millisecond)
+	// Tab 横向轮转焦点：nav → list → detail → input → nav。
+	for i, want := range []string{"list", "detail", "input", "nav"} {
+		screen.InjectKey(tcell.KeyTab, 0, tcell.ModNone)
+		time.Sleep(60 * time.Millisecond)
+		got := make(chan tview.Primitive, 1)
+		b.app.QueueUpdateDraw(func() { got <- b.app.GetFocus() })
+		select {
+		case focus := <-got:
+			if focus != b.focusWidget(want) {
+				t.Fatalf("第 %d 次 Tab 应聚焦 %s，实际 %T", i+1, want, focus)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("Tab 事件未被处理")
+		}
+	}
+	// 焦点回到 nav 后，h 切到上一个分区（当前 0 → 循环到最后一个）。
+	screen.InjectKey(tcell.KeyRune, 'h', tcell.ModNone)
+	time.Sleep(60 * time.Millisecond)
 	section := make(chan int, 1)
 	b.app.QueueUpdateDraw(func() { section <- m.section })
 	select {
 	case got := <-section:
-		if got != 1 {
-			t.Fatalf("Tab 未切到下一分区: %d", got)
+		if got != len(sections)-1 {
+			t.Fatalf("h 未切到上一分区: %d", got)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("Tab 事件未被处理")
+		t.Fatal("h 事件未被处理")
+	}
+	// Shift+Tab 反向轮转：nav → input。
+	screen.InjectKey(tcell.KeyBacktab, 0, tcell.ModNone)
+	time.Sleep(60 * time.Millisecond)
+	back := make(chan tview.Primitive, 1)
+	b.app.QueueUpdateDraw(func() { back <- b.app.GetFocus() })
+	select {
+	case focus := <-back:
+		if focus != b.ui.input {
+			t.Fatalf("Shift+Tab 应回到输入框，实际 %T", focus)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Backtab 事件未被处理")
 	}
 
+	// Esc 退出输入模式，焦点回 nav，再测 : 命令模式。
+	screen.InjectKey(tcell.KeyEscape, 0, tcell.ModNone)
+	time.Sleep(60 * time.Millisecond)
 	screen.InjectKey(tcell.KeyRune, ':', tcell.ModNone)
 	time.Sleep(80 * time.Millisecond)
 	mode := make(chan string, 1)

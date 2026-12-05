@@ -23,6 +23,25 @@ type bound struct {
 	app     *tview.Application
 	ui      *views
 	refresh func()
+	focus   int // 当前焦点在 focusOrder 中的索引
+}
+
+// focusOrder 是 Tab 横向轮转的面板顺序：分区 → 列表 → 详情 → 输入。
+var focusOrder = []string{"nav", "list", "detail", "input"}
+
+// focusWidget 按名称取控件；供 Tab 焦点轮转复用。
+func (b *bound) focusWidget(name string) tview.Primitive {
+	switch name {
+	case "nav":
+		return b.ui.nav
+	case "list":
+		return b.ui.list
+	case "detail":
+		return b.ui.detail
+	case "input":
+		return b.ui.input
+	}
+	return b.ui.nav
 }
 
 // Run 在真实终端进入全屏界面；非 TTY（管道、CI）回退到行式 TUI。
@@ -81,6 +100,7 @@ func newApp(m *model, screen tcell.Screen) *bound {
 		AddItem(ui.key, 1, 0, false).
 		AddItem(ui.input, 1, 0, false)
 	app.SetRoot(root, true).SetFocus(ui.nav)
+	b.focus = 0
 	return b
 }
 
@@ -138,10 +158,20 @@ func wireList(b *bound, m *model) {
 	})
 }
 
-// wireKeys 注册全局按键：/ 过滤、: 命令、Tab 切分区、r 刷新、q 退出。
+// wireKeys 注册全局按键：Tab 横向轮转面板、h/l 与数字键切分区、/ 过滤、: 命令、r 刷新、q 退出。
 func wireKeys(b *bound, m *model) {
 	app, ui := b.app, b.ui
 	app.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
+		// Tab 在所有面板间横向轮转，输入框聚焦时同样生效。
+		if ev.Key() == tcell.KeyTab || ev.Key() == tcell.KeyBacktab {
+			delta := 1
+			if ev.Key() == tcell.KeyBacktab {
+				delta = -1
+			}
+			b.focus = (b.focus + delta + len(focusOrder)) % len(focusOrder)
+			app.SetFocus(b.focusWidget(focusOrder[b.focus]))
+			return nil
+		}
 		if app.GetFocus() == ui.input {
 			if ev.Key() == tcell.KeyEscape {
 				ui.input.SetText("")
@@ -161,17 +191,29 @@ func wireKeys(b *bound, m *model) {
 		case 'r':
 			b.refresh()
 			return nil
+		case 'h':
+			selectSection(b, m, m.section-1)
+			return nil
+		case 'l':
+			selectSection(b, m, m.section+1)
+			return nil
+		}
+		if ev.Rune() >= '1' && ev.Rune() <= '9' {
+			idx := int(ev.Rune() - '1')
+			if idx < len(sections) {
+				selectSection(b, m, idx)
+			}
+			return nil
 		}
 		switch ev.Key() {
 		case tcell.KeyCtrlC:
 			app.Stop()
 			return nil
-		case tcell.KeyTab, tcell.KeyBacktab:
-			delta := 1
-			if ev.Key() == tcell.KeyBacktab {
-				delta = -1
-			}
-			ui.nav.SetCurrentItem((m.section + delta + len(sections)) % len(sections))
+		case tcell.KeyLeft:
+			selectSection(b, m, m.section-1)
+			return nil
+		case tcell.KeyRight:
+			selectSection(b, m, m.section+1)
 			return nil
 		case tcell.KeyEscape:
 			if m.filter != "" {
@@ -184,6 +226,12 @@ func wireKeys(b *bound, m *model) {
 	})
 }
 
+// selectSection 切换分区：导航的 ChangedFunc 会完成取数与详情刷新。
+func selectSection(b *bound, m *model, index int) {
+	idx := (index + len(sections)) % len(sections)
+	b.ui.nav.SetCurrentItem(idx)
+}
+
 // beginInput 进入命令或过滤输入模式。
 func beginInput(b *bound, m *model, mode string) {
 	m.inputMode = mode
@@ -193,6 +241,7 @@ func beginInput(b *bound, m *model, mode string) {
 	}
 	b.ui.input.SetLabel(label).SetText("")
 	b.ui.key.SetText(keyText(m))
+	b.focus = 3
 	b.app.SetFocus(b.ui.input)
 }
 
@@ -202,6 +251,7 @@ func inputDone(b *bound, m *model, key tcell.Key) {
 	mode := m.inputMode
 	m.inputMode = ""
 	b.ui.input.SetLabel(": ").SetText("")
+	b.focus = 0
 	b.app.SetFocus(b.ui.nav)
 	if key == tcell.KeyEscape {
 		b.ui.key.SetText(keyText(m))

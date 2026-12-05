@@ -19,7 +19,7 @@ func keyText(m *model) string {
 	if m.inputMode != "" {
 		return " [yellow]输入模式[-]  Enter 执行  Esc 取消  （其余按键写入输入框）"
 	}
-	return " [green]j/k[-] 移动  [green]↵[-] 详情  [green]/[-] 过滤  [green]:[-] 命令  [green]Tab[-] 切分区  [green]r[-] 刷新  [green]q[-] 退出"
+	return " [green]Tab[-] 切面板  [green]h/l[-] 或 [green]1-9[-] 切分区  [green]j/k[-] 移动  [green]↵[-] 详情  [green]/[-] 过滤  [green]:[-] 命令  [green]r[-] 刷新  [green]q[-] 退出"
 }
 
 // buildNav 构建左侧分区列表，选中即切换分区。

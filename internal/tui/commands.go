@@ -71,11 +71,12 @@ func helpText() string {
 :quit            退出 TUI
 
 [green]键位[-]
+Tab/Shift+Tab 横向轮转面板：分区 → 列表 → 详情 → 输入
+h/l 或 ←/→   切换分区（1-9 直接跳到第 N 个分区）
 j/k 或 ↑/↓   移动光标
 ↵            查看选中项详情（再次按 :help 可回到帮助）
 /            过滤当前列表
 :            命令模式
-Tab/Shift+Tab 切换分区
 r            刷新
 Esc          取消输入或清空过滤
 q / Ctrl+C   退出`
