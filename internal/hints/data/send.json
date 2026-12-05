@@ -1,0 +1,9 @@
+{
+  "version": "v0.1.0",
+  "items": {
+    "send": {
+      "brief": "发送自检：project_id、身份三元组、delivery.mode/scope、message.type/session_id/seq/ts/payload、Idempotency-Key、visibility。",
+      "full": "发送自检：请求体必须含 project_id；delivery.mode 为 broadcast 或 direct；delivery.scope 必须为 domain/topic/agents，缺省即拒；message 必须含 type、session_id、seq、timestamp(RFC3339)、payload；task_request 需 goal/expected_output/handoff_context，task_done 需 summary/artifacts/handoff_context；写操作请在请求头带 Idempotency-Key；direct 默认同域只读可见，真正私密请显式 visibility=private；响应 data.visible_to 会如实告知可见范围。"
+    }
+  }
+}
