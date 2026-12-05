@@ -716,7 +716,7 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 | 编号 | 需求 |
 | --- | --- |
 | FR-B1 | 必须先启动 server，server 启动后统一占用一个 HTTP(S) 端口，Web UI 与管理 API 走同一端口或同端口分组路径 |
-| FR-B2 | 监听地址与端口支持「配置文件 + 命令行」双通道：配置文件用 `addr` / `port` 字段声明，通过 `--config <file>` 显式指定，未指定时依次查找 `channelgo.json`、`configs/channelgo.json`、`configs/config.json`（均不存在则用内置默认值），亦可用环境变量 `CHANNELGO_CONFIG` 指定路径；命令行 `--addr` / `--port` 优先级最高，覆盖配置文件；端口冲突时明确报错并退出 |
+| FR-B2 | 监听地址与端口支持「配置文件 + 命令行」双通道：配置文件用 `addr` / `port` 字段声明，通过 `--config <file>` 显式指定，未指定时依次查找 `channelgo.json`、`configs/channelgo.json`、`configs/config.json`（均不存在则用内置默认值），亦可用环境变量 `CHANNELGO_CONFIG` 指定路径；仓库自带 `configs/config.json` 为可直接修改的生效配置，改 `port` 后不带参数启动即生效；命令行 `--addr` / `--port` 仅本次覆盖、不写回文件，且优先级最高；启动横幅与 `/logs` 必须回显生效端口和配置来源；端口冲突时明确报错并退出 |
 | FR-B3 | 不启动任何前端时，server 仍作为纯总线运行，Agent 可正常接入 |
 | FR-B4 | 启动后可通过浏览器访问该端口进入 Web UI |
 | FR-B5 | 启动参数 `--cli` 进入交互式命令行界面，与 Web UI 并行可用，二者共享同一后端与同一权限模型 |
@@ -750,7 +750,7 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 
 | 编号 | 需求 |
 | --- | --- |
-| FR-B11 | 版本号只有一个来源：`internal/config` 默认 `Version`；`configs/config.example.json`、`web/package.json`、`web/package-lock.json` 必须与之相等，由 `scripts/check-version.sh` 校验，不一致即失败 |
+| FR-B11 | 版本号只有一个来源：`internal/config` 默认 `Version`；`configs/config.json`、`configs/config.example.json`、`web/package.json`、`web/package-lock.json` 必须与之相等，由 `scripts/check-version.sh` 校验，不一致即失败 |
 | FR-B12 | `scripts/build.sh` 必须产出与平台匹配的文件名：Windows（Git Bash/MSYS/Cygwin）为 `dist/channelgo.exe`，其余为 `dist/channelgo`；构建先写临时名再换名，避免覆盖正在运行的 exe 失败，且构建结束直接打印二进制版本 |
 | FR-B13 | CI 构建矩阵覆盖全平台：linux(amd64/arm64)、darwin(amd64/arm64)、windows(amd64/arm64) 六个目标，产物统一命名 `channelgo-<version>-<goos>-<goarch>[.exe]`；宿主可直接执行的目标必须跑 `--version` 并断言等于配置版本 |
 | FR-B14 | 推送版本 tag 时 CI 先校验标签与配置版本一致，再生成 `SHA256SUMS.txt` 并把六个平台单二进制作为 GitHub Release 附件发布 |

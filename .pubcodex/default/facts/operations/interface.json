@@ -34,10 +34,10 @@
     },
     {
       "id": "operations.release_version",
-      "version": 1,
+      "version": 2,
       "vendor_id": "workbuddy",
       "agent_name": "WorkBuddy",
-      "written_at": "2026-12-05T02:10:00Z",
+      "written_at": "2026-12-05T07:55:00Z",
       "commit": "46cd47e",
       "visibility": {
         "domains": [
@@ -45,7 +45,7 @@
         ]
       },
       "status": "active",
-      "content": "版本号单一来源是 internal/config 默认 Version；configs/config.example.json、web/package.json、web/package-lock.json 必须与之一致，由 scripts/check-version.sh 校验（CI verify 必跑）。scripts/build.sh 按 uname 产出 dist/channelgo.exe（Windows）或 dist/channelgo，先写 .new 再换名，构建末尾打印二进制 --version。"
+      "content": "版本号单一来源是 internal/config 默认 Version；configs/config.json、configs/config.example.json、web/package.json、web/package-lock.json 必须与之一致，由 scripts/check-version.sh 校验（CI verify 必跑）。scripts/build.sh 按 uname 产出 dist/channelgo.exe（Windows）或 dist/channelgo，先写 .new 再换名，构建末尾打印二进制 --version。"
     },
     {
       "id": "operations.ci_matrix",
