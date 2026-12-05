@@ -94,11 +94,12 @@ func Render(body string, vars map[string]string) string {
 	return out
 }
 
-// Templates 返回全部自定义模板（全局在前，随后按厂商 ID 排序）。
+// Templates 返回全部自定义模板（全局在前，随后按厂商 ID 排序）；空时返回空数组而非 null。
 func (s *Store) Templates() []Template {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	out := append([]Template(nil), s.data.Templates...)
+	out := make([]Template, 0, len(s.data.Templates))
+	out = append(out, s.data.Templates...)
 	for i := range out {
 		if out[i].Scope == "vendor" {
 			out[i].ID = templateID("vendor", out[i].VendorID)
@@ -109,9 +110,13 @@ func (s *Store) Templates() []Template {
 	return out
 }
 
-// Template 按 scope 与厂商取模板；全局模板 vendorID 传空。
+// Template 按 scope 与厂商取模板；全局模板的 vendorID 一律按空处理。
 func (s *Store) Template(scope, vendorID string) *Template {
 	scope = normalizeScope(scope, vendorID)
+	if scope == "global" {
+		vendorID = ""
+	}
+	vendorID = normalizeID(vendorID)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for i := range s.data.Templates {
@@ -200,12 +205,15 @@ func templateID(scope, vendorID string) string {
 	return "global"
 }
 
-// normalizeScope 收敛 scope 取值；给了 vendorID 即视为厂商级。
+// normalizeScope 收敛 scope 取值：显式 global/vendor 优先，只有未指定时才按是否有厂商推断。
 func normalizeScope(scope, vendorID string) string {
-	if vendorID != "" {
+	switch scope {
+	case "vendor":
 		return "vendor"
+	case "global":
+		return "global"
 	}
-	if scope == "vendor" {
+	if vendorID != "" {
 		return "vendor"
 	}
 	return "global"

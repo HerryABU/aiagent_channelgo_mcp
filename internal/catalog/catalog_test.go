@@ -109,6 +109,20 @@ func TestTemplateRequiresVendorAndBody(t *testing.T) {
 	}
 }
 
+func TestGlobalTemplateIgnoresVendorArg(t *testing.T) {
+	s, _ := newStore(t)
+	if _, err := s.SaveTemplate(Template{Scope: "global", Body: "全局"}); err != nil {
+		t.Fatalf("保存全局模板: %v", err)
+	}
+	// 显式 global 模板不应因为调用方顺带传了 vendor_id 就退化成厂商模板查询。
+	if got := s.Template("global", "codex"); got == nil || got.Body != "全局" {
+		t.Fatalf("显式 global 查询失败: %+v", got)
+	}
+	if got := s.Template("", ""); got == nil || got.Scope != "global" {
+		t.Fatalf("空 scope 应回退全局: %+v", got)
+	}
+}
+
 func TestDeleteTemplateFallsBack(t *testing.T) {
 	s, _ := newStore(t)
 	if _, err := s.SaveTemplate(Template{Scope: "vendor", VendorID: "codex", Body: "codex"}); err != nil {

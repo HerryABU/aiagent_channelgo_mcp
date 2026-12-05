@@ -10,7 +10,7 @@ func (h handler) listPrompts(w http.ResponseWriter, r *http.Request) {
 	items := h.Store.Templates()
 	reply(w, http.StatusOK, true, "OK", "success", map[string]any{
 		"items": items, "variables": Variables(), "default_body": DefaultBody(),
-		"builtin_fallback": true,
+		"builtin_fallback": true, "global_template": h.Store.Template("global", "") != nil,
 	}, newTrace())
 }
 
@@ -106,12 +106,14 @@ func (h handler) previewPrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := strings.TrimSpace(req.Body)
-	scope, vendorID := parseScopeID(req.ID)
-	if vendorID == "" {
-		vendorID = normalizeID(req.VendorID)
+	scope, tplVendor := parseScopeID(req.ID)
+	// 变量用的厂商与模板归属分开：模板取全局时，也可以按某个厂商的参数预览。
+	vendorForVars := normalizeID(req.VendorID)
+	if vendorForVars == "" {
+		vendorForVars = tplVendor
 	}
 	if body == "" {
-		if tpl := h.Store.Template(scope, vendorID); tpl != nil {
+		if tpl := h.Store.Template(scope, tplVendor); tpl != nil {
 			body = tpl.Body
 		}
 	}
@@ -119,13 +121,13 @@ func (h handler) previewPrompt(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusBadRequest, false, "TEMPLATE_BODY_REQUIRED", "没有可预览的正文：请先填写模板或选择已有模板", nil, trace)
 		return
 	}
-	vars, err := h.Vars(r, strings.TrimSpace(req.KeyID), vendorID)
+	vars, err := h.Vars(r, strings.TrimSpace(req.KeyID), vendorForVars)
 	if err != nil {
 		reply(w, http.StatusBadRequest, false, "PROMPT_VARS_FAILED", err.Error(), nil, trace)
 		return
 	}
 	reply(w, http.StatusOK, true, "OK", "success", map[string]any{
-		"prompt": Render(body, vars), "vars": vars, "vendor_id": vendorID,
+		"prompt": Render(body, vars), "vars": vars, "vendor_id": vendorForVars,
 	}, trace)
 }
 
