@@ -765,7 +765,7 @@ channelgo 不只是一个转发器，它必须把「协作纪律」以提示词�
 | FR-B17 | `--tui`（`--cli` 为兼容别名）进入全屏分区式 TUI；Web UI 与 server 保持运行，二者共享同一后端与权限模型。端口已被占用时 `--tui` 直接附加到现有实例，不另起服务 |
 | FR-B18 | TUI 为四区布局：顶部状态条（服务地址、当前分区、项目、过滤、状态、更新时间）、左侧分区列表、中间数据列表、右侧原始 JSON 详情、底部常驻键位条与输入行 |
 | FR-B19 | 分区固定为 概览 / 项目 / 房间 / Key / Agent / 日志 / 审计 / 记忆 / Git，均从现有 `/v1/admin` 接口取数，不新增后端接口；Git 分区按当前项目 `folder` 取提交清单 |
-| FR-B20 | 键位：`j/k` 或方向键移动、`↵` 查看详情、`/` 过滤、`:` 命令模式、`Tab`/`Shift+Tab` 切分区、`r` 刷新、`q`/`Ctrl+C` 退出；命令支持 `:help`、`:refresh`、`:overview` 等分区名、`:project <folder>`、`:filter <text>`、`:clear`、`:web`、`:quit` |
+| FR-B20 | 键位：`j/k` 或 ↑/↓ 移动、`↵` 查看详情、`/` 过滤、`:` 命令模式、`Tab`/`Shift+Tab` 横向轮转面板焦点（分区→列表→详情→输入）、`h/l` 或 ←/→ 切分区、`1-9` 直接跳第 N 个分区、`r` 刷新、`q`/`Ctrl+C` 退出；命令支持 `:help`、`:refresh`、`:overview` 等分区名、`:project <folder>`、`:filter <text>`、`:clear`、`:web`、`:quit` |
 | FR-B21 | 每 5 秒自动刷新当前分区，输入框聚焦时暂停；刷新保留当前分区光标位置，不打断正在输入的内容 |
 | FR-B22 | 非 TTY（管道、CI、重定向）自动回退到原有行式 TUI，保证脚本化调用不挂死；回退路径与全屏路径共用同一鉴权与 API |
 | FR-B23 | TUI 独立为 `internal/tui` 包（tview/tcell），不引入后端依赖、不反向依赖 server；CLI 层只保留非 TTY 回退与 discipline 子命令，避免上帝类 |
