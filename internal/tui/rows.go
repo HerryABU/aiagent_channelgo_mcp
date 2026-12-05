@@ -49,6 +49,27 @@ func rowFor(sec string, item map[string]any) row {
 	}
 }
 
+// systemPromptRows 把系统提示词接口数据转成可编辑的一行；按 e 进入多行编辑。
+func systemPromptRows(data map[string]any) []row {
+	saved := "内置"
+	if v, ok := data["saved"].(bool); ok && v {
+		saved = "自定义"
+	}
+	body := text(data["body"])
+	preview := body
+	if len([]rune(preview)) > 60 {
+		preview = truncate(preview, 60) + "…"
+	}
+	return []row{{
+		title: "系统提示词 · " + saved,
+		sub:   "软件用法 · 握手时下发 · 共 " + fmt.Sprint(len([]rune(body))) + " 字 · e 编辑",
+		data: map[string]any{
+			"id": "system", "saved": saved, "chars": len([]rune(body)),
+			"preview": preview, "hint": "选中后按 e 编辑，Ctrl+S 保存，Esc 取消",
+		},
+	}}
+}
+
 // applyFilter 对标题与摘要做不区分大小写的子串过滤。
 
 // shortTime 把 RFC3339 时间压成月日时分。

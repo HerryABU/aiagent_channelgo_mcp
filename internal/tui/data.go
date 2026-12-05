@@ -25,6 +25,9 @@ func (m *model) load() error {
 		m.rows = overviewRows(data)
 	case "git":
 		m.rows = genericRows(asMap(data["history"]), "git")
+	case "prompts":
+		m.rows = systemPromptRows(data)
+		m.systemBody = text(data["body"])
 	default:
 		m.rows = genericRows(data, sec.id)
 	}

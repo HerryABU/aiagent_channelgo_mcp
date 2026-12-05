@@ -8,6 +8,7 @@ type actions struct {
 	quit       func()
 	showDetail func(string)
 	section    func(int)
+	edit       func() // 打开系统提示词编辑器
 }
 
 // runCommand 解析并执行一条冒号命令，返回要显示在状态栏的消息。
@@ -47,6 +48,12 @@ func runCommand(m *model, line string, a actions) string {
 		m.filter = ""
 		a.refresh()
 		return "已清空过滤"
+	case "prompt", "sysprompt":
+		if a.edit == nil {
+			return "当前入口不支持编辑提示词"
+		}
+		a.edit()
+		return "已打开系统提示词编辑器"
 	default:
 		for i, sec := range sections {
 			if sec.id == name || sec.label == parts[0] {
@@ -67,6 +74,7 @@ func helpText() string {
 :project <folder> 切换项目上下文
 :filter <text>   过滤当前列表
 :clear           清空过滤
+:prompt          编辑系统提示词（也可用提示词分区按 e）
 :web             显示 Web UI 与日志窗口地址
 :quit            退出 TUI
 
@@ -75,6 +83,7 @@ Tab/Shift+Tab 横向轮转面板：分区 → 列表 → 详情 → 输入
 h/l 或 ←/→   切换分区（1-9 直接跳到第 N 个分区）
 j/k 或 ↑/↓   移动光标
 ↵            查看选中项详情（再次按 :help 可回到帮助）
+e            编辑系统提示词（提示词分区、列表聚焦时）
 /            过滤当前列表
 :            命令模式
 r            刷新

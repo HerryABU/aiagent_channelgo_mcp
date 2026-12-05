@@ -26,6 +26,7 @@ var sections = []section{
 	{id: "audit", label: "审计", path: "/v1/admin/audit?limit=200"},
 	{id: "memory", label: "记忆", path: "/v1/admin/memory"},
 	{id: "git", label: "Git", path: "/v1/admin/git/commits"},
+	{id: "prompts", label: "提示词", path: "/v1/admin/system-prompt"},
 }
 
 // row 是中间列表的一行，data 保存原始 JSON 供右侧详情展示。
@@ -37,17 +38,24 @@ type row struct {
 
 // model 持有 TUI 的全部可变状态；所有更新都在 UI 线程内通过 QueueUpdateDraw 完成。
 type model struct {
-	base      string
-	client    *cli.Client
-	section   int
-	project   string
-	filter    string
-	inputMode string
-	rows      []row
-	cursor    map[string]int
-	detail    map[string]any
-	status    string
-	updatedAt string
+	base       string
+	client     *cli.Client
+	section    int
+	project    string
+	filter     string
+	inputMode  string
+	editorMode bool
+	systemBody string
+	rows       []row
+	cursor     map[string]int
+	detail     map[string]any
+	status     string
+	updatedAt  string
+}
+
+// isPrompts 判断当前是否落在可编辑的提示词分区。
+func (m *model) isPrompts() bool {
+	return m.section >= 0 && m.section < len(sections) && sections[m.section].id == "prompts"
 }
 
 // newModel 初始化状态，默认落在概览分区、默认项目。
@@ -99,7 +107,7 @@ func (m *model) detailText() string {
 	if m.detail == nil {
 		return "[green]channelgo 全屏文本界面[-]\n\n分区: " + sections[m.section].label +
 			"\n项目: " + m.project + "\n过滤: " + m.filter +
-			"\n\nTab 切面板  h/l 切分区  j/k 移动  ↵ 详情  / 过滤  : 命令  r 刷新  q 退出"
+			"\n\ne 编辑提示词（提示词分区）  Tab 切面板  h/l 切分区  j/k 移动  ↵ 详情  / 过滤  : 命令  r 刷新  q 退出"
 	}
 	b, _ := json.MarshalIndent(m.detail, "", "  ")
 	return "[green]选中详情[-]\n" + string(b)

@@ -23,7 +23,9 @@ type bound struct {
 	app     *tview.Application
 	ui      *views
 	refresh func()
-	focus   int // 当前焦点在 focusOrder 中的索引
+	focus   int             // 当前焦点在 focusOrder 中的索引
+	main    tview.Primitive // 浏览界面的根布局，编辑模式切换用
+	editor  *editor         // 当前打开的编辑器，nil 表示不在编辑模式
 }
 
 // focusOrder 是 Tab 横向轮转的面板顺序：分区 → 列表 → 详情 → 输入。
@@ -100,6 +102,7 @@ func newApp(m *model, screen tcell.Screen) *bound {
 		AddItem(ui.key, 1, 0, false).
 		AddItem(ui.input, 1, 0, false)
 	app.SetRoot(root, true).SetFocus(ui.nav)
+	b.main = root
 	b.focus = 0
 	return b
 }
@@ -162,6 +165,13 @@ func wireList(b *bound, m *model) {
 func wireKeys(b *bound, m *model) {
 	app, ui := b.app, b.ui
 	app.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
+		// 编辑模式优先：Ctrl+S 保存、Esc 取消，其余按键交给 TextArea。
+		if b.editor != nil {
+			if b.editor.handleKey(ev) {
+				return nil
+			}
+			return ev
+		}
 		// Tab 在所有面板间横向轮转，输入框聚焦时同样生效。
 		if ev.Key() == tcell.KeyTab || ev.Key() == tcell.KeyBacktab {
 			delta := 1
@@ -197,6 +207,12 @@ func wireKeys(b *bound, m *model) {
 		case 'l':
 			selectSection(b, m, m.section+1)
 			return nil
+		case 'e':
+			// 提示词分区下按 e 进入系统提示词编辑。
+			if m.isPrompts() && app.GetFocus() == ui.list {
+				openPromptEditor(b, m)
+				return nil
+			}
 		}
 		if ev.Rune() >= '1' && ev.Rune() <= '9' {
 			idx := int(ev.Rune() - '1')
@@ -266,6 +282,7 @@ func inputDone(b *bound, m *model, key tcell.Key) {
 		m.touch(runCommand(m, text, actions{
 			refresh: b.refresh, quit: b.app.Stop,
 			showDetail: detailSetter(b),
+			edit:       func() { openPromptEditor(b, m) },
 			section: func(index int) {
 				b.ui.nav.SetCurrentItem(index)
 				m.setSection(index)
