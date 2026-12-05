@@ -1,9 +1,0 @@
-{
-  "version": "v0.1.0",
-  "items": {
-    "session": {
-      "brief": "会话必带 project_id、session_id、递增 seq；广播范围选 domain/topic/agents。",
-      "full": "会话提示：当前项目由 X-Project-Id 与 body.project_id 共同确定（二者出现须一致）；同一 session_id 内 seq 必须递增，用于排序、幂等与回放；可用消息类型：task_request、task_reply、status、task_done、task_failed；广播范围必须显式声明 domain（域内）/topic（主题）/agents（指定订阅者）；task_done 必须携带 task_id、summary、artifacts 与 handoff_context。"
-    }
-  }
-}

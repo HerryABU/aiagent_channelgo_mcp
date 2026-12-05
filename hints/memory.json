@@ -1,9 +1,0 @@
-{
-  "version": "v0.1.0",
-  "items": {
-    "memory": {
-      "brief": "公共记忆只存共识；按主题分文件；每条带 version/vendor/agent/written_at/commit；冲突不静默覆盖。",
-      "full": "写入公共记忆前提示：.pubcodex 只接收已确认共识，草稿与争议留在私有目录；必须按主题/域/条目分文件，禁止把全部事实写进同一文件；每条记忆需带 version、vendor_id、agent_name、written_at、commit；写入需带期望版本号，冲突会被拒绝并返回双方版本；被冻结或待裁决条目禁止直接编辑；目录与命名规则由总线校验，新增平行目录需显式登记。"
-    }
-  }
-}
